@@ -1,22 +1,59 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildChart, distanceHome, neighbours, worldCount } from '../game/src/chart.js';
-import { findingCount, FINDING_CLASSES } from '../game/src/findings.js';
+import { findingCount, FINDING_CLASSES, FINDING_NAMES } from '../game/src/findings.js';
 import { WORLD_KINDS } from '../game/src/worlds.js';
 import { HAZARDS } from '../game/src/hazards.js';
 import { REFITS } from '../game/src/refit.js';
 import { breakdown, valueOf, chainMultiplier } from '../game/src/ledger.js';
-import { COMMISSION_DAYS, newRun, daysLeft, moves, sailTo, scanHere, landHere, homeDistance, PHASE_OVER, PHASE_PORT } from '../game/src/state.js';
+import { COMMISSION_DAYS, almanac, newRun, daysLeft, moves, sailTo, scanHere, landHere, homeDistance, PHASE_OVER, PHASE_PORT } from '../game/src/state.js';
 import { airHome } from '../game/src/voyage.js';
 
-test('the almanac line is true of the data', () => {
-  assert.equal(WORLD_KINDS.length, 14);
-  assert.equal(findingCount(), 128);
-  assert.equal(FINDING_CLASSES.length, 8);
-  assert.equal(HAZARDS.length, 8);
-  assert.equal(REFITS.length, 12);
-  assert.equal(COMMISSION_DAYS, 140);
+test('the almanac line is true of the data it quotes', () => {
+  const line = almanac(newRun(1));
+  assert.match(line, new RegExp(`${WORLD_KINDS.length} kinds`));
+  assert.match(line, new RegExp(`${findingCount()} findings in ${FINDING_CLASSES.length} classes`));
+  assert.match(line, new RegExp(`${HAZARDS.length} hazards`));
+  assert.match(line, new RegExp(`${REFITS.length} refits`));
+  assert.match(line, new RegExp(`${COMMISSION_DAYS}-day commission`));
+  assert.match(line, new RegExp(`${worldCount(buildChart(1))} worlds`));
 });
+
+test('every finding class has a full list of names, and every kind a face', () => {
+  for (const cls of FINDING_CLASSES) {
+    assert.equal(FINDING_NAMES[cls.id]?.length, 16, `${cls.id} has no full list of names`);
+    assert.equal(new Set(FINDING_NAMES[cls.id]).size, 16, `${cls.id} repeats a name`);
+  }
+  for (const kind of WORLD_KINDS) {
+    assert.ok(typeof kind.face === 'string' && kind.face.length > 0, `${kind.id} has no face`);
+    assert.ok(kind.yield > 0 && kind.risk > 0, `${kind.id} has no yield or risk`);
+  }
+  assert.equal(new Set(WORLD_KINDS.map((k) => k.id)).size, WORLD_KINDS.length);
+  assert.equal(new Set(REFITS.map((r) => r.id)).size, REFITS.length);
+  assert.equal(new Set(HAZARDS.map((h) => h.id)).size, HAZARDS.length);
+});
+
+test('every hazard costs something and names its counter', () => {
+  for (const hazard of HAZARDS) {
+    const cost = (hazard.cost.air ?? 0) + (hazard.cost.days ?? 0) + (hazard.cost.hold ?? 0);
+    assert.ok(cost > 0, `${hazard.id} costs nothing`);
+    assert.ok(hazard.counter.length > 4, `${hazard.id} names no counter`);
+  }
+});
+
+test('every refit changes the ship, and none is free', () => {
+  for (const refit of REFITS) {
+    const before = JSON.stringify(newShipFor());
+    const ship = newShipFor();
+    refit.apply(ship);
+    assert.notEqual(JSON.stringify(ship), before, `${refit.id} changes nothing`);
+    assert.ok(refit.cost > 0, `${refit.id} is free`);
+  }
+});
+
+function newShipFor() {
+  return { air: 100, tank: 100, airRate: 1, daysRate: 1, scanDepth: 1, roverSafety: 0, roverDepth: 0, holdLimit: 14, refits: [] };
+}
 
 test('every chart is connected and has six arcs', () => {
   for (const seed of [1, 7, 23, 404, 9001]) {

@@ -22,6 +22,10 @@ export const WORLD_KINDS = [
   { id: 'ash',      name: 'Ash World',        ink: '#5d5550', wash: '#a89f98', face: 'plumes',   atmos: true,  ring: false, moons: 0, yield: 1.2, landable: true,  risk: 0.19, blurb: 'still venting, a hand-span of ash a year' },
   { id: 'derelict', name: 'Derelict',         ink: '#8a6f3a', wash: '#d6bd86', face: 'hull',     atmos: false, ring: false, moons: 0, yield: 2.4, landable: true,  risk: 0.34, blurb: 'somebody else came this far, once' },
   { id: 'anomaly',  name: 'Anomaly',          ink: '#8a3f6f', wash: '#d9a5c6', face: 'fold',     atmos: false, ring: false, moons: 0, yield: 3.0, landable: false, risk: 0.40, blurb: 'the instruments disagree with each other about it' },
+  { id: 'carbon',   name: 'Carbon World',     ink: '#4a4440', wash: '#9a918a', face: 'soot',     atmos: true,  ring: false, moons: 0, yield: 1.0, landable: true,  risk: 0.11, blurb: 'soot plains that take a footprint and keep it' },
+  { id: 'tide',     name: 'Tide-Locked World',ink: '#a85f3a', wash: '#dcb08a', face: 'terminator', atmos: true, ring: false, moons: 0, yield: 1.3, landable: true,  risk: 0.15, blurb: 'one face burning, one frozen, and a ring of weather between' },
+  { id: 'shard',    name: 'Shattered Moon',   ink: '#6a6f7a', wash: '#b8bec8', face: 'broken',   atmos: false, ring: true,  moons: 0, yield: 1.5, landable: false, risk: 0.26, blurb: 'it came apart and has not finished falling' },
+  { id: 'beacon',   name: 'Beacon',           ink: '#2f6f8a', wash: '#a5cfe2', face: 'beam',     atmos: false, ring: false, moons: 1, yield: 2.0, landable: true,  risk: 0.30, blurb: 'still lit, and still counting, for nobody' },
 ];
 
 const BY_ID = new Map(WORLD_KINDS.map((k) => [k.id, k]));
@@ -35,8 +39,9 @@ export function kindOf(id) {
 export function kindsForDepth(depth) {
   return WORLD_KINDS.filter((k) => {
     if (k.id === 'anomaly') return depth >= 5;
-    if (k.id === 'derelict') return depth >= 3;
-    if (k.id === 'glass' || k.id === 'storm') return depth >= 2;
+    if (k.id === 'beacon') return depth >= 4;
+    if (k.id === 'derelict' || k.id === 'shard') return depth >= 3;
+    if (k.id === 'glass' || k.id === 'storm' || k.id === 'tide') return depth >= 2;
     return true;
   });
 }

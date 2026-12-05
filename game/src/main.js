@@ -6,7 +6,7 @@ import { listen } from './input.js';
 import { drawFrame, HEIGHT, WIDTH } from './render.js';
 import { buyRefit, landHere, leavePort, leaveSurface, moves, newRun, PHASE_CHART, PHASE_OVER, PHASE_PORT, PHASE_SURFACE, sailTo, scanHere } from './state.js';
 import { stageShot } from './shots.js';
-import { toScreen, chartView } from './draw/chart.js';
+import { PLATE_COLUMN, toScreen, chartView } from './draw/chart.js';
 
 /** Open the game on the page's canvas. Called once, at the bottom of this file. */
 export function openGame() {
@@ -70,7 +70,7 @@ export function openGame() {
   /** A click on the chart picks the world under the pointer, if a leg reaches it. */
   function clicked(point) {
     if (run.phase !== PHASE_CHART || point === undefined) return;
-    const view = chartView({ x: 0, y: 90, w: WIDTH - 306, h: 560 }, run.chart);
+    const view = chartView({ x: 0, y: 98, w: WIDTH - 306, h: 560 }, run.chart, PLATE_COLUMN);
     for (const move of moves(run)) {
       const p = toScreen(view, move.world);
       if (Math.hypot(p.x - point.x, p.y - point.y) < 22) {

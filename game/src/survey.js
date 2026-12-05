@@ -35,7 +35,7 @@ export function landRover(run, world) {
   if (!world.kind.landable) return { action: 'land', world, found: [], hazard: null, refused: true };
   spend(run, LAND_COST);
   world.landed = true;
-  const reads = Math.max(1, Math.min(world.held, run.ship.scanDepth + 1));
+  const reads = Math.max(1, Math.min(world.held, run.ship.scanDepth + 1 + run.ship.roverDepth));
   const found = [];
   for (let i = 0; i < reads; i += 1) {
     if (world.held <= 0) break;
@@ -72,6 +72,9 @@ function bite(run, world, scale = 1) {
   if (hazard.id === 'dust' && run.ship.roverSafety > 0) cost.air = Math.round(cost.air / 2);
   if (hazard.id === 'cold' && run.ship.lagging) cost.air = 4;
   if (hazard.id === 'shear' && run.ship.cradle) return null;
+  if (hazard.id === 'debris' && run.ship.cradle) cost.hold = 0;
+  if (hazard.id === 'fog' && run.ship.wide) return null;
+  if (hazard.id === 'seize' && run.ship.lagging) cost.air = 3;
   spend(run, cost);
   if (cost.hold) {
     for (let i = 0; i < cost.hold && run.hold.length > 0; i += 1) run.hold.pop();

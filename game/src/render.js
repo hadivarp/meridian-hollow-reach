@@ -4,7 +4,7 @@
 
 import { almanac, daysLeft, moves, PHASE_CHART, PHASE_OVER, PHASE_PORT, PHASE_SURFACE } from './state.js';
 import { COMMISSION_DAYS } from './voyage.js';
-import { drawAlmanac, drawCallouts, drawCutterAndRange, drawHeadline, drawLegs, drawReachLabels, drawReaches, drawSheet, drawTrack, drawWorlds, chartView } from './draw/chart.js';
+import { drawAlmanac, drawCallouts, drawCutterAndRange, drawHeadline, drawLegs, drawReachLabels, drawReaches, drawSheet, PLATE_COLUMN, drawBodyPlates, drawTrack, drawWorlds, chartView } from './draw/chart.js';
 import { TOP_BAR, drawArcProgress, drawClassLedger, drawLog, drawRail, drawRuleBand, drawTally, drawTopBar } from './draw/panels.js';
 import { FACE, INK, PAPER, figure, label, num, panel, rule, text } from './draw/ink.js';
 import { drawSurveyor } from './draw/ship.js';
@@ -48,14 +48,15 @@ function drawChartScreen(ctx, run) {
   const railW = 288;
   const sheet = { x: 0, y: SHEET_TOP, w: WIDTH - railW - 18, h: 560 };
   drawSheet(ctx, sheet);
-  const view = chartView(sheet, run.chart);
+  const view = chartView(sheet, run.chart, PLATE_COLUMN);
   drawReaches(ctx, view, run);
   drawLegs(ctx, view, run, reachable);
   drawTrack(ctx, view, run);
   drawWorlds(ctx, view, run, reachable);
   drawReachLabels(ctx, view, run);
+  drawBodyPlates(ctx, view, run, reachable);
   drawCutterAndRange(ctx, view, run);
-  drawHeadline(ctx, sheet, run);
+  drawHeadline(ctx, sheet, run, PLATE_COLUMN);
   drawCallouts(ctx, view, run);
   drawAlmanac(ctx, sheet, almanac(run));
 

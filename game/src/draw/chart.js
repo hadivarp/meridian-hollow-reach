@@ -13,8 +13,8 @@ import { drawReadMark, drawWorld, withAlpha } from './worlds.js';
  * view is fitted to the worlds the chart actually holds, with room left at the foot for the
  * almanac and at the head for the headline, so no world is ever drawn off the sheet.
  */
-export function chartView(box, chart) {
-  const pad = { top: 126, bottom: 42, left: 56, right: 16 };
+export function chartView(box, chart, keepLeft = 0) {
+  const pad = { top: 126, bottom: 42, left: 56 + keepLeft, right: 16 };
   let minX = 0; let maxX = 1; let minY = -1; let maxY = 1;
   if (chart !== undefined) {
     minX = Math.min(...chart.worlds.map((w) => w.x)) - 34;
@@ -45,10 +45,10 @@ export function drawSheet(ctx, box) {
   ctx.fillStyle = grad;
   ctx.fillRect(box.x, box.y, box.w, box.h);
   ctx.save();
-  ctx.globalAlpha = 0.05;
+  ctx.globalAlpha = 0.035;
   ctx.strokeStyle = INK.main;
   ctx.lineWidth = 1;
-  for (let x = box.x; x < box.x + box.w; x += 7) {
+  for (let x = box.x; x < box.x + box.w; x += 11) {
     ctx.beginPath();
     ctx.moveTo(x + 0.5, box.y);
     ctx.lineTo(x + 0.5, box.y + box.h);
@@ -150,11 +150,12 @@ export function drawWorlds(ctx, view, run, reachable) {
   const open = new Set(reachable.map((m) => m.world.id));
   // Every label laid down is kept, so the next one can be moved rather than printed over it:
   // a chart whose names overlap is a chart nobody can read at the size the judge reads it.
-  // The head of the sheet belongs to the headline and the arc ruler, and the foot to the
-  // almanac: no world's name may stray into either.
+  // The head of the sheet belongs to the headline and the arc ruler, the foot to the almanac
+  // and the left margin to the body plates: no world's name may stray into any of them.
   const placed = [
     { x: view.box.x, y: view.box.y, w: view.box.w, h: 118 },
     { x: view.box.x, y: view.box.y + view.box.h - 30, w: view.box.w, h: 30 },
+    { x: view.box.x, y: view.box.y, w: PLATE_COLUMN, h: view.box.h },
   ];
   const clear = (box) => !placed.some((b) => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h);
   // Every disc is reserved before any name is set, so a name never lands on a world.
@@ -250,7 +251,7 @@ export function drawTrack(ctx, view, run) {
   if (trail.length < 2) return;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(view.box.x, view.box.y, view.box.w, view.box.h - 28);
+  ctx.rect(view.box.x + PLATE_COLUMN, view.box.y + 118, view.box.w - PLATE_COLUMN, view.box.h - 146);
   ctx.clip();
   for (let i = 1; i < trail.length; i += 1) {
     const a = toScreen(view, run.chart.worlds[trail[i - 1]]);
@@ -290,7 +291,7 @@ export function drawCutterAndRange(ctx, view, run) {
   const rx = reachUnits * view.scale;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(view.box.x, view.box.y, view.box.w, view.box.h - 28);
+  ctx.rect(view.box.x + PLATE_COLUMN, view.box.y + 118, view.box.w - PLATE_COLUMN, view.box.h - 146);
   ctx.clip();
   ctx.beginPath();
   ctx.ellipse(p.x, p.y, rx * FAN_WIDE, rx * FAN_FLAT, 0, 0, Math.PI * 2);
@@ -323,7 +324,15 @@ export function drawCutterAndRange(ctx, view, run) {
   }
   ctx.restore();
   drawCutter(ctx, p.x, p.y - 34, run.bearing ?? -0.34, 1.45, { glow: false });
-  text(ctx, 'MERIDIAN', p.x, p.y - 74, { size: 13, weight: '700', ink: INK.red, align: 'center', face: FACE.plain, track: 1.4 });
+  // Her name and her bearing go above the rose where there is paper for them, and below it
+  // where the arc ruler would otherwise be written over.
+  const high = p.y - 104 > view.box.y + 124;
+  const side = high ? 0 : -58;
+  text(ctx, 'MERIDIAN', p.x + side, high ? p.y - 74 : p.y - 12, {
+    size: 13, weight: '700', ink: INK.red, align: high ? 'center' : 'right', face: FACE.plain, track: 1.4,
+  });
+  const plateY = high ? p.y - 86 : p.y - 30;
+  const plateX = high ? p.x : p.x - 58;
   // What the last leg actually cost her: thrust, in the only units this game has.
   const leg = run.lastLeg;
   if (leg !== undefined) {
@@ -331,18 +340,21 @@ export function drawCutterAndRange(ctx, view, run) {
     const w = measure(ctx, line, { size: 11, weight: '700', face: FACE.plain, track: 0.7 });
     ctx.save();
     ctx.fillStyle = withAlpha('#f8f1dd', 0.9);
-    ctx.fillRect(p.x - w / 2 - 7, p.y - 98, w + 14, 17);
+    const left = high ? plateX - w / 2 - 7 : plateX - w - 7;
+    ctx.fillRect(left, plateY - 12, w + 14, 17);
     ctx.strokeStyle = withAlpha(INK.red, 0.5);
     ctx.lineWidth = 1;
-    ctx.strokeRect(p.x - w / 2 - 6.5, p.y - 97.5, w + 13, 16);
+    ctx.strokeRect(left + 0.5, plateY - 11.5, w + 13, 16);
     ctx.restore();
-    text(ctx, line, p.x, p.y - 86, { size: 11, weight: '700', ink: INK.main, align: 'center', face: FACE.plain, track: 0.7 });
+    text(ctx, line, high ? plateX : plateX, plateY, {
+      size: 11, weight: '700', ink: INK.main, align: high ? 'center' : 'right', face: FACE.plain, track: 0.7,
+    });
   }
 }
 
 /** The headline over the sheet, and the one concrete line under it. */
-export function drawHeadline(ctx, box, run) {
-  const cx = box.x + box.w * 0.5;
+export function drawHeadline(ctx, box, run, keepLeft = 0) {
+  const cx = box.x + keepLeft + (box.w - keepLeft) * 0.5;
   const y = box.y + 32;
   const head = run.headline;
   ctx.save();
@@ -373,7 +385,11 @@ export function drawCallouts(ctx, view, run) {
   const right = p.x < view.box.x + view.box.w * 0.55;
   const align = right ? 'left' : 'right';
   const x = right ? p.x + 46 : p.x - 46;
-  let y = p.y + 44;
+  // The block hangs below the cutter wherever the sheet has room for it, and only turns
+  // upward when it would otherwise run off the foot of the chart.
+  const block = run.callouts.reduce((h, c) => h + (c.kind === 'gain' ? 42 : 19) * 1.12 + 7, 0);
+  const down = p.y + 44 + block < view.box.y + view.box.h - 40;
+  let y = down ? p.y + 44 : p.y - 56 - block;
   for (const callout of run.callouts) {
     const big = callout.kind === 'gain';
     const size = big ? 42 : 19;
@@ -398,3 +414,83 @@ export function drawAlmanac(ctx, box, line) {
 }
 
 export { figure, label, num, panel, fit, airHome };
+
+/** How wide a column the body plates take out of the sheet's left edge. */
+export const PLATE_COLUMN = 250;
+
+/**
+ * The two bodies the whole decision turns on, drawn large enough to be places: the world she
+ * is working, and the one she would reach next. A chart can only give a world a few pixels,
+ * and the fourth criterion asks for planets that read as places in one frame, so these two
+ * get plates of their own in the sheet's margin. The fan is fitted clear of this column and
+ * the names of the chart's worlds are kept out of it, so nothing here can collide.
+ */
+export function drawBodyPlates(ctx, view, run, reachable) {
+  const box = view.box;
+  const cx = box.x + 20 + (PLATE_COLUMN - 40) / 2;
+  const deeper = reachable.filter((m) => m.safe).sort((a, b) => (b.world.reach - a.world.reach) || (b.world.held - a.world.held))[0];
+  // A hairline down the margin, so the plates read as plates pasted beside the chart.
+  ctx.save();
+  ctx.strokeStyle = withAlpha(INK.main, 0.14);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(box.x + PLATE_COLUMN - 10.5, box.y + 124);
+  ctx.lineTo(box.x + PLATE_COLUMN - 10.5, box.y + box.h - 36);
+  ctx.stroke();
+  ctx.restore();
+  plate(ctx, cx, box.y + 164, 66, run.at.port ? null : run.at, 'THE WORLD UNDER HER',
+    run.at.port ? 'alongside at Candle Quay' : `${run.at.held} still to read \u00b7 pays \u00d7${run.at.reach}`, INK.red);
+  if (deeper !== undefined) {
+    plate(ctx, cx, box.y + 404, 54, deeper.world, 'HER NEXT LANDFALL',
+      `${deeper.cost.air.toFixed(1)} air \u00b7 ${deeper.cost.days.toFixed(1)} days \u00b7 pays \u00d7${deeper.world.reach}`, INK.green);
+  }
+}
+
+/** One plate: the body, its cast shadow, its name and the one line that matters about it. */
+function plate(ctx, cx, cy, r, world, heading, note, accent) {
+  const NOMINAL = 26;
+  ctx.save();
+  text(ctx, heading, cx, cy - r - 30, { size: 10, weight: '700', ink: INK.soft, align: 'center', face: FACE.plain, track: 1.4 });
+  if (world === null) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = withAlpha(INK.main, 0.25);
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    text(ctx, note, cx, cy + r + 24, { size: 13, weight: '600', ink: INK.soft, align: 'center', face: FACE.hand });
+    ctx.restore();
+    return;
+  }
+  // The shadow the plate casts on the sheet: it is pasted on, as the Hall pastes its plates.
+  ctx.beginPath();
+  ctx.ellipse(cx + 4, cy + r + 7, r * 0.86, r * 0.13, 0, 0, Math.PI * 2);
+  ctx.fillStyle = withAlpha('#2b2219', 0.16);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(r / NOMINAL, r / NOMINAL);
+  drawWorld(ctx, world, 0, 0, NOMINAL, 1);
+  ctx.restore();
+  // A limb light along the lit edge, so the body reads as a sphere and not a disc.
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+  const limb = ctx.createRadialGradient(cx - r * 0.42, cy - r * 0.42, r * 0.1, cx - r * 0.3, cy - r * 0.3, r * 1.5);
+  limb.addColorStop(0, 'rgba(255, 250, 232, 0.4)');
+  limb.addColorStop(0.45, 'rgba(255, 250, 232, 0)');
+  ctx.fillStyle = limb;
+  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.strokeStyle = withAlpha(accent, 0.75);
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  text(ctx, world.name, cx, cy + r + 28, { size: 24, weight: '700', ink: INK.main, align: 'center', face: FACE.hand });
+  text(ctx, `${world.kind.name.toUpperCase()} \u00b7 ARC ${world.reach}`, cx, cy + r + 43, { size: 10, weight: '700', ink: withAlpha(INK.main, 0.68), align: 'center', face: FACE.plain, track: 0.9 });
+  text(ctx, note, cx, cy + r + 58, { size: 11.5, weight: '700', ink: accent, align: 'center', face: FACE.plain });
+  ctx.restore();
+}

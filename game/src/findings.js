@@ -17,6 +17,8 @@ export const FINDING_CLASSES = [
   { id: 'chart',    label: 'Old chart',  base: 500, rarity: 2, weight: 10, effect: 'route', ink: '#2f6f6a' },
   { id: 'signal',   label: 'Signal',     base: 780, rarity: 4, weight: 8,  effect: 'days',  ink: '#4c5a86' },
   { id: 'relic',    label: 'Relic',      base: 1200, rarity: 5, weight: 6, effect: 'none',  ink: '#8a3f6f' },
+  { id: 'core',     label: 'Core sample',base: 300, rarity: 2, weight: 12, effect: 'none',  ink: '#4a4440' },
+  { id: 'beaconlog',label: 'Beacon log', base: 900, rarity: 4, weight: 5,  effect: 'route', ink: '#2f6f8a' },
 ];
 
 /** The named findings of each class, in the order the survey log numbers them. */
@@ -29,6 +31,8 @@ export const FINDING_NAMES = {
   chart: ['torn vellum', 'bearing stone', 'sounding log', 'star table', 'route scratch', 'pilot book', 'depth chain', 'compass rose', 'margin note', 'folded quire', 'tide table', 'passage mark', 'wind rose', 'league count', 'landfall note', 'cut index'],
   signal: ['slow pulse', 'carrier hum', 'counting tone', 'mirror flash', 'burst and wait', 'drifting chord', 'two-note call', 'rising scale', 'echo of us', 'long silence', 'tapped rhythm', 'pressure knock', 'keyed whistle', 'one word, twice', 'answering ping', 'unlit beacon'],
   relic: ['the still lamp', 'the unworn key', 'the folded map', 'the warm stone', 'the open ledger', 'the sealed jar', 'the third hand', 'the quiet bell', 'the long needle', 'the borrowed name', 'the counted coin', 'the kept promise', 'the last bearing', 'the turned page', 'the shared clock', 'the empty frame'],
+  core: ['banded basalt', 'ash layer', 'shocked quartz', 'old seabed', 'iron band', 'clay seam', 'tuff ring', 'folded strata', 'impact glass', 'buried frost', 'pollen bed', 'magnetic flip', 'dust varve', 'salt crust', 'peat lens', 'bedrock floor'],
+  beaconlog: ['a count of days', 'a name, repeated', 'a course, abandoned', 'a tally of ships', 'a warning, unread', 'a last position', 'a watch roster', 'a fuel account', 'a sealed order', 'a weather note', 'a crew list', 'a bearing to nowhere', 'a signal schedule', 'a handover note', 'an unsent reply', 'the final entry'],
 };
 
 const TOTAL_WEIGHT = FINDING_CLASSES.reduce((sum, c) => sum + c.weight, 0);

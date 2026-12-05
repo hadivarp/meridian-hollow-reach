@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '..', 'game');
 const outDir = resolve(here, 'captures');
-const SEED = Number(process.env.SEED ?? 6);
+const SEED = Number(process.env.SEED ?? 11);
 const scenes = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ['cover', 'surface', 'quay', 'over'];
 
 /** Content types, keyed by extension without its dot: enough for a game of static files. */

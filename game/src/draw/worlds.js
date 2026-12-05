@@ -181,6 +181,80 @@ function drawFace(ctx, kind, x, y, r, random) {
         ctx.stroke();
       }
       break;
+    case 'soot':
+      for (let i = 0; i < n(r * 0.8); i += 1) {
+        const px = x - r + random() * r * 2;
+        const py = y - r + random() * r * 2;
+        ctx.globalAlpha = 0.2 + random() * 0.4;
+        ctx.beginPath();
+        ctx.ellipse(px, py, r * (0.1 + random() * 0.3), r * (0.05 + random() * 0.14), random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      break;
+    case 'terminator': {
+      // One face burning, one frozen, and the ring of weather between them.
+      ctx.save();
+      ctx.fillStyle = withAlpha('#e8623a', 0.5);
+      ctx.beginPath();
+      ctx.arc(x - r * 0.3, y, r * 1.1, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.fill();
+      ctx.fillStyle = withAlpha('#bfe0ee', 0.62);
+      ctx.beginPath();
+      ctx.arc(x + r * 0.3, y, r * 1.1, Math.PI * 1.5, Math.PI * 0.5);
+      ctx.fill();
+      ctx.restore();
+      for (let i = -2; i <= 2; i += 1) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, r * 0.1 + Math.abs(i) * r * 0.05, r, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = withAlpha(kind.ink, 0.4);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'broken': {
+      // A body that came apart: a dark seam and the pieces still drifting off it.
+      ctx.beginPath();
+      ctx.moveTo(x - r, y - r * 0.2);
+      for (let t = -1; t <= 1; t += 0.2) ctx.lineTo(x + t * r, y + Math.sin(t * 5) * r * 0.3);
+      ctx.lineTo(x + r, y + r);
+      ctx.lineTo(x - r, y + r);
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(kind.ink, 0.55);
+      ctx.fill();
+      for (let i = 0; i < n(r * 0.3); i += 1) {
+        ctx.beginPath();
+        ctx.arc(x - r + random() * r * 2, y - r + random() * r * 0.8, r * 0.05 + random() * r * 0.06, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(kind.ink, 0.8);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'beam': {
+      // Still lit: a lamp at the pole and the beam it throws.
+      ctx.save();
+      ctx.fillStyle = withAlpha('#f0c24a', 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x, y - r * 0.2);
+      ctx.lineTo(x + r * 1.4, y - r * 1.1);
+      ctx.lineTo(x + r * 1.4, y + r * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      for (let i = 0; i < n(r * 0.35); i += 1) {
+        const py = y - r + (i / n(r * 0.35)) * r * 2;
+        ctx.beginPath();
+        ctx.moveTo(x - r, py);
+        ctx.lineTo(x + r, py);
+        ctx.strokeStyle = withAlpha(kind.ink, 0.3);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(x, y - r * 0.2, Math.max(1.5, r * 0.14), 0, Math.PI * 2);
+      ctx.fillStyle = '#f0c24a';
+      ctx.fill();
+      break;
+    }
     default:
       break;
   }

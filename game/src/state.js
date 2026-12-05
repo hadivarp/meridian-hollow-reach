@@ -4,7 +4,10 @@
 
 import { buildChart, distanceHome, neighbours, worldCount } from './chart.js';
 import { holdValue } from './ledger.js';
-import { offered, fit } from './refit.js';
+import { REFITS, offered, fit } from './refit.js';
+import { WORLD_KINDS } from './worlds.js';
+import { FINDING_CLASSES, findingCount } from './findings.js';
+import { HAZARDS } from './hazards.js';
 import { makeRandom } from './random.js';
 import { landRover, scanWorld } from './survey.js';
 import { COMMISSION_DAYS, airHome, canCommit, legCost, marginAfter, newShip, TANK } from './voyage.js';
@@ -200,7 +203,7 @@ function checkEnd(run) {
 
 /** The one-line inventory the chart prints along its foot. */
 export function almanac(run) {
-  return `${worldCount(run.chart)} worlds on 6 arcs · 14 kinds · 128 findings in 8 classes · 8 hazards · 12 refits · ${COMMISSION_DAYS}-day commission`;
+  return `${worldCount(run.chart)} worlds on 6 arcs \u00b7 ${WORLD_KINDS.length} kinds \u00b7 ${findingCount()} findings in ${FINDING_CLASSES.length} classes \u00b7 ${HAZARDS.length} hazards \u00b7 ${REFITS.length} refits \u00b7 ${COMMISSION_DAYS}-day commission`;
 }
 
 export { COMMISSION_DAYS, TANK, holdValue, worldCount };

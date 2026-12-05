@@ -16,6 +16,10 @@ export const REFITS = [
   { id: 'sails',   name: 'Trimmed Sails',  cost: 2800,  line: 'air per unit down 12%',                         apply: (s) => { s.airRate *= 0.88; } },
   { id: 'pilot',   name: "Pilot's Book",   cost: 2000,  line: 'every leg you have sailed costs 15% fewer days', apply: (s) => { s.daysRate *= 0.85; } },
   { id: 'bell',    name: 'Sounding Bell',  cost: 3200,  line: 'a scan on an unvisited arc starts the chain at 2', apply: (s) => { s.bell = true; } },
+  { id: 'crate',   name: 'Spare Crates',   cost: 1400,  line: 'the hold takes 8 more crates',                 apply: (s) => { s.holdLimit += 8; } },
+  { id: 'lamp',    name: 'Long Lamp',      cost: 2600,  line: 'the rover walks out one more finding a landing', apply: (s) => { s.roverDepth += 1; } },
+  { id: 'keel',    name: 'Trimmed Keel',   cost: 2500,  line: 'air per unit down 9%',                         apply: (s) => { s.airRate *= 0.91; } },
+  { id: 'ward',    name: 'Storm Ward',     cost: 2300,  line: 'the Reach bites 6% less often',                apply: (s) => { s.roverSafety += 0.06; } },
 ];
 
 /** The three refits Candle Quay has in stock this call, cheapest first, none already fitted. */

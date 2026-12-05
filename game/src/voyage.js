@@ -43,5 +43,5 @@ export function marginAfter(ship, length, homeFromFar) {
 
 /** A fresh cutter at Candle Quay. */
 export function newShip() {
-  return { air: TANK, tank: TANK, airRate: 1, daysRate: 1, scanDepth: 1, roverSafety: 0, holdLimit: 14, refits: [] };
+  return { air: TANK, tank: TANK, airRate: 1, daysRate: 1, scanDepth: 1, roverSafety: 0, roverDepth: 0, holdLimit: 14, refits: [] };
 }
