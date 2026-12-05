@@ -4,7 +4,7 @@
 // things the game actually did. Named shots: cover, deep, quay, over.
 
 import { airHome } from './voyage.js';
-import { buyRefit, homeDistance, landHere, leavePort, leaveSurface, moves, newRun as freshRun, PHASE_CHART, PHASE_OVER, PHASE_PORT, PHASE_SURFACE, sailTo, scanHere } from './state.js';
+import { buyRefit, chooseEvent, homeDistance, landHere, leavePort, leaveSurface, moves, newRun as freshRun, PHASE_CHART, PHASE_EVENT, PHASE_OVER, PHASE_PORT, PHASE_SURFACE, sailTo, scanHere } from './state.js';
 
 /** The latest turn each scene may be cut at. */
 export const SHOT_AT = { cover: 150, surface: 150, quay: 150, over: 400 };
@@ -47,10 +47,16 @@ function turnFor(name, seed) {
  * cover wants depth, a chain running, a big find just landed and a log with something in it.
  */
 function coverScore(run) {
-  if (run.phase !== PHASE_CHART || run.at.port) return -Infinity;
-  if (run.callouts.length === 0) return -Infinity;
+  if (run.at.port) return -Infinity;
   const last = run.log[0];
   if (last === undefined) return -Infinity;
+  // An event on the cover is worth a great deal: it is the only frame that shows the decision
+  // being made rather than its result.
+  if (run.phase === PHASE_EVENT) {
+    return 9000 + run.at.reach * 300 + run.chain * 60 + Math.min(run.log.length, 20) * 90
+      + Math.min(run.banked, 150000) / 500 + Math.min(run.ship.air, 60) + Math.sqrt(last.value) * 4;
+  }
+  if (run.phase !== PHASE_CHART || run.callouts.length === 0) return -Infinity;
   return run.at.reach * 300 + run.chain * 85 + Math.sqrt(last.value) * 9 + Math.min(run.log.length, 14) * 26 + Math.min(run.ship.air, 60) * 1.5;
 }
 
@@ -68,6 +74,7 @@ function surfaceScore(run) {
 
 /** One turn of the survey pilot: bank when it must, work the world it is on, then sail on. */
 function takeTurn(run) {
+  if (run.phase === PHASE_EVENT) return answerEvent(run);
   if (run.phase === PHASE_SURFACE) return leaveSurface(run);
   if (run.phase === PHASE_PORT) return atPort(run);
   if (run.phase !== PHASE_CHART) return undefined;
@@ -120,6 +127,33 @@ function mustTurnBack(run) {
   if (run.at.port) return false;
   const home = airHome(run.ship, homeDistance(run));
   return run.hold.length >= run.ship.holdLimit - 1 || run.ship.air < home + RESERVE || run.day > 124;
+}
+
+/**
+ * How the pilot answers an event: air when the air is what is short, otherwise the way that
+ * pays at the Hall, and never a later debt she cannot see herself paying.
+ */
+function answerEvent(run) {
+  const short = run.ship.air < airHome(run.ship, homeDistance(run)) + RESERVE * 1.5;
+  const score = (option) => {
+    let value = 0;
+    if (option.now.kind === 'air') value += option.now.amount * (short ? 6 : 2);
+    if (option.now.kind === 'days') value += option.now.amount * 1.5;
+    if (option.now.kind === 'finding') value += option.now.amount * 9;
+    if (option.now.kind === 'crate') value += option.now.amount * 8;
+    if (option.later.kind === 'value') value += option.later.amount / 900;
+    if (option.later.kind === 'air') value += option.later.amount * (short ? 3 : 1);
+    if (option.later.kind === 'days') value += option.later.amount * 0.8;
+    if (option.later.kind === 'rover' || option.later.kind === 'tank') value += 5;
+    if (option.later.kind === 'reveal') value += option.later.amount * 2;
+    if (option.later.kind === 'none') value += 1.5;
+    return value;
+  };
+  let best = 0;
+  for (let i = 1; i < run.event.options.length; i += 1) {
+    if (score(run.event.options[i]) > score(run.event.options[best])) best = i;
+  }
+  return chooseEvent(run, best);
 }
 
 /** At the quay: fit the dearest refit the bank will cover, then sail. */

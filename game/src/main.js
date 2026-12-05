@@ -4,7 +4,7 @@
 
 import { listen } from './input.js';
 import { drawFrame, HEIGHT, WIDTH } from './render.js';
-import { buyRefit, landHere, leavePort, leaveSurface, moves, newRun, PHASE_CHART, PHASE_OVER, PHASE_PORT, PHASE_SURFACE, sailTo, scanHere } from './state.js';
+import { buyRefit, chooseEvent, landHere, leavePort, leaveSurface, moves, newRun, PHASE_CHART, PHASE_EVENT, PHASE_OVER, PHASE_PORT, PHASE_SURFACE, sailTo, scanHere } from './state.js';
 import { stageShot } from './shots.js';
 import { PLATE_COLUMN, toScreen, chartView } from './draw/chart.js';
 
@@ -47,7 +47,9 @@ export function openGame() {
 
   /** A number key: a leg on the chart, or a refit at the quay. */
   function choose(index) {
-    if (run.phase === PHASE_PORT) {
+    if (run.phase === PHASE_EVENT) {
+      chooseEvent(run, index);
+    } else if (run.phase === PHASE_PORT) {
       const refit = (run.offer ?? [])[index];
       if (refit !== undefined) buyRefit(run, refit);
     } else if (run.phase === PHASE_CHART) {

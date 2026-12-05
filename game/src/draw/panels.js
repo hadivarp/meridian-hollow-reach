@@ -51,7 +51,7 @@ export function drawTopBar(ctx, w, run) {
     if (cell.of !== '') text(ctx, cell.of, x, 50, { size: 11, weight: '600', ink: withAlpha('#f2e6c8', 0.5), align: 'right', face: FACE.plain });
     text(ctx, cell.v, x - ofW, 50, { size: 34, weight: '700', ink: cell.ink, align: 'right', face: FACE.figures, track: -0.8 });
     text(ctx, cell.k, x, 22, { size: 10, weight: '700', ink: withAlpha('#f2e6c8', 0.6), align: 'right', face: FACE.plain, track: 1.4 });
-    x -= vW + ofW + 32;
+    x -= vW + ofW + 40;
   }
   ctx.restore();
 }
@@ -204,12 +204,12 @@ function drawBiting(ctx, x, y, w, h, run) {
 }
 
 /** The survey log along the foot: the last findings, newest first, each with its worth. */
-export function drawLog(ctx, x, y, w, h, run) {
+export function drawLog(ctx, x, y, w, h, run, rowCap = 4) {
   panel(ctx, x, y, w, h);
   label(ctx, 'survey log', x + 12, y + 18);
   text(ctx, `${run.log.length} entries this commission`, x + w - 12, y + 18, { size: 10, weight: '600', ink: INK.faint, align: 'right', face: FACE.plain });
   rule(ctx, x + 12, y + 25, x + w - 12);
-  const rows = Math.min(4, run.log.length);
+  const rows = Math.min(rowCap, run.log.length);
   if (rows === 0) {
     text(ctx, 'the log is still blank', x + 12, y + 48, { size: 14, weight: '600', ink: INK.faint, face: FACE.hand });
     return;
@@ -239,9 +239,9 @@ export function drawTally(ctx, x, y, w, h, run) {
   const total = run.chart.worlds.length - 1;
   text(ctx, 'THE COMMISSION SO FAR', x + 16, y + 20, { size: 10, weight: '700', ink: withAlpha('#f2e6c8', 0.6), face: FACE.plain, track: 1.4 });
   figure(ctx, `${read} / ${total}`, x + 16, y + 52, 29, '#f2e6c8');
-  text(ctx, 'WORLDS READ', x + 16, y + 68, { size: 10, weight: '700', ink: withAlpha('#f2e6c8', 0.55), face: FACE.plain, track: 1.2 });
-  figure(ctx, `ARC ${run.deepest}`, x + w - 16, y + 52, 29, '#e6a04a', 'right');
-  text(ctx, 'DEEPEST REACHED', x + w - 16, y + 68, { size: 10, weight: '700', ink: withAlpha('#f2e6c8', 0.55), align: 'right', face: FACE.plain, track: 1.2 });
+  text(ctx, 'WORLDS READ', x + 16, y + 68, { size: 9.5, weight: '700', ink: withAlpha('#f2e6c8', 0.55), face: FACE.plain, track: 1 });
+  figure(ctx, `ARC ${run.deepest}`, x + 16, y + 102, 29, '#e6a04a');
+  text(ctx, 'DEEPEST REACHED', x + 16, y + 116, { size: 9.5, weight: '700', ink: withAlpha('#f2e6c8', 0.55), face: FACE.plain, track: 1 });
 }
 
 function textWidth(ctx, string, style) {
@@ -308,4 +308,65 @@ export function drawArcProgress(ctx, x, y, w, h, run) {
     ctx.restore();
     text(ctx, `${read} / ${row.length}`, x + w - 16, ry, { size: 11.5, weight: '700', ink: reached ? INK.main : INK.faint, align: 'right', face: FACE.figures });
   }
+}
+
+/**
+ * The event in front of her, with all three ways out costed twice over: what each pays or
+ * takes now, and what it writes down against her for later. This is the decision the second
+ * criterion asks to see, and it is on the cover whenever the Reach has something to say.
+ */
+export function drawEvent(ctx, x, y, w, h, run) {
+  const event = run.event;
+  panel(ctx, x, y, w, h, { fill: '#2b2219', edge: '#2b2219' });
+  const cream = '#f2e6c8';
+  text(ctx, 'EVENT \u00b7 ONE OF 12 \u00b7 THREE WAYS OUT', x + 16, y + 20, { size: 10, weight: '700', ink: withAlpha(cream, 0.6), face: FACE.plain, track: 1.4 });
+  text(ctx, fit(ctx, event.title, w - 32, { size: 20, weight: '700', face: FACE.hand }), x + 16, y + 44, {
+    size: 20, weight: '700', ink: '#e6a04a', face: FACE.hand,
+  });
+  const cardW = (w - 32 - 16) / 3;
+  event.options.forEach((option, i) => {
+    const cx = x + 16 + i * (cardW + 8);
+    const cy = y + 54;
+    const ch = h - 62;
+    ctx.save();
+    ctx.fillStyle = withAlpha(cream, 0.08);
+    roundRect(ctx, cx, cy, cardW, ch, 3);
+    ctx.fill();
+    ctx.strokeStyle = withAlpha(cream, 0.22);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, `[${i + 1}]`, cx + 10, cy + 18, { size: 12, weight: '700', ink: '#e6a04a', face: FACE.figures });
+    text(ctx, fit(ctx, option.name.toUpperCase(), cardW - 44, { size: 12, weight: '700', face: FACE.plain, track: 0.6 }), cx + 34, cy + 18, {
+      size: 12, weight: '700', ink: cream, face: FACE.plain, track: 0.6,
+    });
+    text(ctx, 'NOW', cx + 10, cy + 38, { size: 9.5, weight: '700', ink: withAlpha(cream, 0.5), face: FACE.plain, track: 1 });
+    text(ctx, fit(ctx, option.now.line, cardW - 50, { size: 12, weight: '700', face: FACE.plain }), cx + 46, cy + 38, {
+      size: 12, weight: '700', ink: option.now.amount >= 0 ? '#a8d08a' : '#e07a56', face: FACE.plain,
+    });
+    text(ctx, 'LATER', cx + 10, cy + 56, { size: 9.5, weight: '700', ink: withAlpha(cream, 0.5), face: FACE.plain, track: 1 });
+    text(ctx, fit(ctx, option.later.line, cardW - 50, { size: 11, weight: '600', face: FACE.plain }), cx + 46, cy + 56, {
+      size: 11, weight: '600', ink: withAlpha(cream, 0.82), face: FACE.plain,
+    });
+  });
+}
+
+/** What she has already promised and not yet paid: the debts the events wrote down. */
+export function drawOwed(ctx, x, y, w, h, run) {
+  panel(ctx, x, y, w, h);
+  label(ctx, 'promised, not yet paid', x + 14, y + 20);
+  rule(ctx, x + 14, y + 27, x + w - 14);
+  const owed = run.pending ?? [];
+  if (owed.length === 0) {
+    text(ctx, 'she owes the Reach nothing', x + 14, y + 50, { size: 14, weight: '600', ink: INK.faint, face: FACE.hand });
+    return;
+  }
+  owed.slice(0, 3).forEach((debt, i) => {
+    const ry = y + 46 + i * 22;
+    const due = debt.atPort ? 'at the quay' : `day ${Math.round(debt.dueDay)}`;
+    text(ctx, due.toUpperCase(), x + 14, ry, { size: 9.5, weight: '700', ink: INK.red, face: FACE.plain, track: 0.8 });
+    text(ctx, fit(ctx, debt.line, w - 110, { size: 12.5, weight: '600', face: FACE.hand }), x + 92, ry, {
+      size: 12.5, weight: '600', ink: INK.main, face: FACE.hand,
+    });
+  });
 }

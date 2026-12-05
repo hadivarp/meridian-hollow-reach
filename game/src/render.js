@@ -5,7 +5,7 @@
 import { almanac, daysLeft, moves, PHASE_CHART, PHASE_OVER, PHASE_PORT, PHASE_SURFACE } from './state.js';
 import { COMMISSION_DAYS } from './voyage.js';
 import { drawAlmanac, drawCallouts, drawCutterAndRange, drawHeadline, drawLegs, drawReachLabels, drawReaches, drawSheet, PLATE_COLUMN, drawBodyPlates, drawTrack, drawWorlds, chartView } from './draw/chart.js';
-import { TOP_BAR, drawArcProgress, drawClassLedger, drawLog, drawRail, drawRuleBand, drawTally, drawTopBar } from './draw/panels.js';
+import { TOP_BAR, drawArcProgress, drawClassLedger, drawEvent, drawLog, drawOwed, drawRail, drawRuleBand, drawTally, drawTopBar } from './draw/panels.js';
 import { FACE, INK, PAPER, figure, label, num, panel, rule, text } from './draw/ink.js';
 import { drawSurveyor } from './draw/ship.js';
 import { drawSurface, drawSurfacePanels } from './draw/surface.js';
@@ -63,9 +63,17 @@ function drawChartScreen(ctx, run) {
   drawTopBar(ctx, WIDTH, run);
   drawRuleBand(ctx, WIDTH, TOP_BAR);
   drawRail(ctx, WIDTH - railW - 6, SHEET_TOP + 10, railW, 540, run, reachable);
-  drawLog(ctx, 18, 662, 700, 122, run);
-  drawTally(ctx, 732, 662, 248, 122, run);
-  drawKeys(ctx, 994, 662, WIDTH - 994 - 18, 122, run);
+  // The foot of the sheet carries the event whenever the Reach has one, because that is the
+  // decision in front of her; otherwise it carries what she owes and how to keep the watch.
+  if (run.event !== null) {
+    drawLog(ctx, 18, 662, 396, 122, run, 3);
+    drawEvent(ctx, 424, 662, 626, 122, run);
+    drawTally(ctx, 1066, 662, WIDTH - 1066 - 18, 122, run);
+  } else {
+    drawLog(ctx, 18, 662, 560, 122, run, 4);
+    drawOwed(ctx, 590, 662, 390, 122, run);
+    drawTally(ctx, 992, 662, WIDTH - 992 - 18, 122, run);
+  }
 }
 
 /** The keys, and the one line that says what the cutter would do next. */

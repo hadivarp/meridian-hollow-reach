@@ -19,7 +19,7 @@ const SHORT_SIDE = 480;
 
 const NAMES = {
   '1-chart.png': '1-the-hollow-reach.jpg',
-  '2-rover.png': '2-rover-down-on-wren-light.jpg',
+  '2-rover.png': '2-rover-down-on-hal-crest.jpg',
   '3-quay.png': '3-candle-quay.jpg',
   '4-over.png': '4-the-commission-is-over.jpg',
 };

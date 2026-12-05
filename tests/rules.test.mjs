@@ -6,7 +6,9 @@ import { WORLD_KINDS } from '../game/src/worlds.js';
 import { HAZARDS } from '../game/src/hazards.js';
 import { REFITS } from '../game/src/refit.js';
 import { breakdown, valueOf, chainMultiplier } from '../game/src/ledger.js';
-import { COMMISSION_DAYS, almanac, newRun, daysLeft, moves, sailTo, scanHere, landHere, homeDistance, PHASE_OVER, PHASE_PORT } from '../game/src/state.js';
+import { EVENTS, fires } from '../game/src/events.js';
+import { makeRandom } from '../game/src/random.js';
+import { COMMISSION_DAYS, almanac, chooseEvent, settleDue, PHASE_EVENT, newRun, daysLeft, moves, sailTo, scanHere, landHere, homeDistance, PHASE_OVER, PHASE_PORT } from '../game/src/state.js';
 import { airHome } from '../game/src/voyage.js';
 
 test('the almanac line is true of the data it quotes', () => {
@@ -152,4 +154,61 @@ test('the commission is the clock: it always ends', () => {
   }
   assert.ok(daysLeft(run) >= 0);
   assert.ok(steps < 5000, 'the run never ended');
+});
+
+test('every event offers three ways out, each costing or paying twice', () => {
+  assert.equal(EVENTS.length, 12);
+  for (const event of EVENTS) {
+    assert.equal(event.options.length, 3, `${event.id} does not offer three ways out`);
+    assert.ok(event.line.length > 10, `${event.id} has no line`);
+    for (const option of event.options) {
+      assert.ok(option.name.length > 3, `${event.id} has an unnamed option`);
+      for (const side of [option.now, option.later]) {
+        assert.ok(typeof side.kind === 'string' && side.line.length > 2, `${event.id}/${option.name} has an empty consequence`);
+        if (side.kind !== 'none') assert.notEqual(side.amount, 0, `${event.id}/${option.name} promises nothing`);
+      }
+    }
+    // No event may have three identical shapes: a choice with no trade-off is not a choice.
+    const shapes = new Set(event.options.map((o) => `${o.now.kind}:${o.later.kind}`));
+    assert.ok(shapes.size > 1, `${event.id} offers the same trade three times`);
+  }
+});
+
+test('a later consequence is carried and then settled', () => {
+  const run = newRun(4);
+  run.phase = PHASE_EVENT;
+  run.event = { ...EVENTS[2], title: 'T', options: EVENTS[2].options };
+  const before = run.ship.air;
+  chooseEvent(run, 1);                       // run it and hope: nothing now, -18 air in 6 days
+  assert.equal(run.phase, 'chart');
+  assert.equal(run.ship.air, before, 'the now was not free');
+  assert.equal(run.pending.length, 1, 'nothing was written down');
+  run.day += 7;
+  settleDue(run);
+  assert.equal(run.pending.length, 0, 'the debt was never settled');
+  assert.ok(run.ship.air < before, 'the debt cost nothing');
+  assert.equal(run.settled.length, 1);
+});
+
+test('a debt owed at the quay is settled alongside, not before', () => {
+  const run = newRun(9);
+  run.pending.push({ kind: 'value', amount: 5000, line: '+5,000 at the Hall', atPort: true, dueDay: null, from: 'test' });
+  run.day += 40;
+  settleDue(run);
+  assert.equal(run.pending.length, 1, 'a quay debt fell due at sea');
+  const first = moves(run)[0];
+  sailTo(run, first.world);
+  run.ship.air = 50;
+  sailTo(run, run.chart.port);
+  assert.equal(run.pending.length, 0, 'the quay debt was never settled');
+  assert.ok(run.banked >= 5000, 'the quay debt paid nothing');
+});
+
+test('events fire more often the deeper she is', () => {
+  const random = makeRandom(5);
+  const shallow = { port: false, reach: 1 };
+  const deep = { port: false, reach: 6 };
+  let s = 0; let d = 0;
+  for (let i = 0; i < 4000; i += 1) { if (fires(random, shallow)) s += 1; if (fires(random, deep)) d += 1; }
+  assert.ok(d > s * 1.4, `deep ${d} is not meaningfully more than shallow ${s}`);
 });

@@ -8,12 +8,14 @@ import { REFITS, offered, fit } from './refit.js';
 import { WORLD_KINDS } from './worlds.js';
 import { FINDING_CLASSES, findingCount } from './findings.js';
 import { HAZARDS } from './hazards.js';
+import { eventCount, fires, optionCount, rollEvent } from './events.js';
 import { makeRandom } from './random.js';
 import { landRover, scanWorld } from './survey.js';
 import { COMMISSION_DAYS, airHome, canCommit, legCost, marginAfter, newShip, TANK } from './voyage.js';
 
 export const PHASE_CHART = 'chart';
 export const PHASE_PORT = 'port';
+export const PHASE_EVENT = 'event';
 export const PHASE_SURFACE = 'surface';
 export const PHASE_OVER = 'over';
 
@@ -27,6 +29,9 @@ export function newRun(seed) {
     ship: newShip(),
     at: chart.port,
     trail: [chart.port.id],
+    event: null,
+    pending: [],
+    settled: [],
     day: 0,
     banked: 0,
     hold: [],
@@ -92,6 +97,14 @@ export function sailTo(run, world) {
   if (world.port) return bankAtPort(run);
   run.headline = `${world.name.toUpperCase()} · ${world.kind.name.toUpperCase()}`;
   run.note = world.kind.blurb;
+  settleDue(run);
+  // The Reach may have something to say when she arrives, and it says it more often out deep.
+  if (fires(run.random, world)) {
+    run.event = rollEvent(run.random, world);
+    run.phase = PHASE_EVENT;
+    run.headline = run.event.title;
+    run.note = run.event.line;
+  }
   checkEnd(run);
   return true;
 }
@@ -122,10 +135,79 @@ export function leaveSurface(run) {
   return true;
 }
 
+/**
+ * Take one of the three ways out of the event in front of her. The now is paid at once and
+ * the later is written down and carried until the day it falls due, or until she is alongside.
+ */
+export function chooseEvent(run, index) {
+  if (run.phase !== PHASE_EVENT || run.event === null) return false;
+  const option = run.event.options[index];
+  if (option === undefined) return false;
+  apply(run, option.now);
+  if (option.later.kind !== 'none') {
+    run.pending.push({
+      ...option.later,
+      dueDay: typeof option.later.when === 'number' ? run.day + option.later.when : null,
+      atPort: option.later.when === 'port',
+      from: run.event.title,
+    });
+  }
+  run.lastChoice = { event: run.event.title, name: option.name, now: option.now.line, later: option.later.line };
+  run.event = null;
+  run.phase = PHASE_CHART;
+  run.headline = option.name.toUpperCase();
+  run.note = `now ${option.now.line} \u00b7 later ${option.later.line}`;
+  run.callouts = [{ text: option.now.line.toUpperCase(), kind: option.now.amount >= 0 ? 'gain' : 'loss', ink: option.now.amount >= 0 ? '#44743a' : '#b0472f' }];
+  checkEnd(run);
+  return true;
+}
+
+/** Everything owed that has now fallen due, paid in the order it was promised. */
+export function settleDue(run) {
+  const still = [];
+  for (const debt of run.pending) {
+    if (debt.atPort || (debt.dueDay !== null && run.day < debt.dueDay)) { still.push(debt); continue; }
+    apply(run, debt);
+    run.settled.unshift({ line: debt.line, from: debt.from, day: Math.round(run.day) });
+  }
+  run.pending = still;
+  if (run.settled.length > 8) run.settled.length = 8;
+}
+
+/** What one consequence does to the run. Every kind here moves a number the rules read. */
+function apply(run, effect) {
+  const ship = run.ship;
+  switch (effect.kind) {
+    case 'air': ship.air = Math.max(0, Math.min(ship.tank, ship.air + effect.amount)); break;
+    case 'days': run.day -= effect.amount; break;
+    case 'tank': ship.tank += effect.amount; ship.air = Math.min(ship.tank, ship.air + effect.amount); break;
+    case 'rover': ship.roverDepth += effect.amount; break;
+    case 'crate': for (let i = 0; i < -effect.amount && run.hold.length > 0; i += 1) run.hold.pop(); break;
+    case 'value': run.owed = (run.owed ?? 0) + effect.amount; break;
+    case 'chain': run.chain = 0; break;
+    case 'chainset': run.chain = Math.max(run.chain, effect.amount); break;
+    case 'reveal': chartWorlds(run, effect.amount); break;
+    case 'finding': for (let i = 0; i < effect.amount; i += 1) scanHere(run); break;
+    default: break;
+  }
+}
+
+/** Open `n` unread worlds on the chart: what they hold shows without a scan. */
+function chartWorlds(run, n) {
+  const dark = run.chart.worlds.filter((w) => !w.port && !w.charted && !w.scanned);
+  for (let i = 0; i < n && i < dark.length; i += 1) dark[i].charted = true;
+}
+
 /** Bank the hold at Candle Quay, refill the tank, and offer the refits in stock. */
 function bankAtPort(run) {
-  const value = holdValue(run.hold);
-  run.banked += value;
+  for (const debt of run.pending.filter((d) => d.atPort)) {
+    apply(run, debt);
+    run.settled.unshift({ line: debt.line, from: debt.from, day: Math.round(run.day) });
+  }
+  run.pending = run.pending.filter((d) => !d.atPort);
+  const value = holdValue(run.hold) + (run.owed ?? 0);
+  run.owed = 0;
+  run.banked += Math.max(0, value);
   run.landedCrates = (run.landedCrates ?? 0) + run.hold.length;
   run.lastBank = { value, crates: run.hold.length, day: Math.round(run.day) };
   run.hold = [];
@@ -203,7 +285,7 @@ function checkEnd(run) {
 
 /** The one-line inventory the chart prints along its foot. */
 export function almanac(run) {
-  return `${worldCount(run.chart)} worlds on 6 arcs \u00b7 ${WORLD_KINDS.length} kinds \u00b7 ${findingCount()} findings in ${FINDING_CLASSES.length} classes \u00b7 ${HAZARDS.length} hazards \u00b7 ${REFITS.length} refits \u00b7 ${COMMISSION_DAYS}-day commission`;
+  return `${worldCount(run.chart)} worlds on 6 arcs \u00b7 ${WORLD_KINDS.length} kinds \u00b7 ${findingCount()} findings in ${FINDING_CLASSES.length} classes \u00b7 ${HAZARDS.length} hazards \u00b7 ${eventCount()} events with ${optionCount()} ways out \u00b7 ${REFITS.length} refits \u00b7 ${COMMISSION_DAYS}-day commission`;
 }
 
 export { COMMISSION_DAYS, TANK, holdValue, worldCount };

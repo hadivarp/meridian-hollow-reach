@@ -403,13 +403,20 @@ export function drawCallouts(ctx, view, run) {
   }
 }
 
-/** The almanac: everything the game holds, in one line along the foot of the sheet. */
+/**
+ * The almanac: everything the game holds, in one line along the foot of the sheet. The line
+ * is set as large as will fit the sheet it is on and no larger, so it can never run off the
+ * paper however much the game grows.
+ */
 export function drawAlmanac(ctx, box, line) {
   const y = box.y + box.h - 11;
+  const text_ = line.toUpperCase();
+  let size = 12.5;
+  while (size > 8 && measure(ctx, text_, { size, weight: '700', face: FACE.plain, track: 1.1 }) > box.w - 36) size -= 0.25;
   ctx.save();
   ctx.fillStyle = withAlpha('#2b2219', 0.055);
   ctx.fillRect(box.x, box.y + box.h - 28, box.w, 28);
-  text(ctx, line.toUpperCase(), box.x + box.w * 0.5, y, { size: 12.5, weight: '700', ink: withAlpha(INK.main, 0.78), align: 'center', face: FACE.plain, track: 1.1 });
+  text(ctx, text_, box.x + box.w * 0.5, y, { size, weight: '700', ink: withAlpha(INK.main, 0.78), align: 'center', face: FACE.plain, track: 1.1 });
   ctx.restore();
 }
 
