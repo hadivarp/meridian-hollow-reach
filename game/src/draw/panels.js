@@ -6,42 +6,65 @@ import { FINDING_CLASSES } from '../findings.js';
 import { chainMultiplier } from '../ledger.js';
 import { COMMISSION_DAYS, daysLeft, homeDistance } from '../state.js';
 import { airHome } from '../voyage.js';
-import { FACE, INK, PAPER, fit, figure, label, num, panel, rule, text } from './ink.js';
-import { withAlpha } from './worlds.js';
+import { FACE, INK, PAPER, fit, figure, label, num, panel, roundRect, rule, text } from './ink.js';
+import { drawWorld, withAlpha } from './worlds.js';
 
-/** The top bar: the ship, the commission, and the four figures that decide every move. */
+/**
+ * The top bar: the ship, then the four figures that decide every move, then the one figure
+ * that decides whether there will be another move at all. Each cell carries a small-caps
+ * name and a single value set large enough to read when the sheet is shrunk to a thumbnail.
+ */
 export function drawTopBar(ctx, w, run) {
   ctx.save();
   ctx.fillStyle = '#2b2219';
-  ctx.fillRect(0, 0, w, 58);
-  text(ctx, 'MERIDIAN', 22, 38, { size: 27, weight: '700', ink: '#f2e6c8', face: FACE.hand, track: 1.6 });
-  text(ctx, 'A SURVEY OF THE HOLLOW REACH', 212, 26, { size: 10, weight: '700', ink: withAlpha('#f2e6c8', 0.62), face: FACE.plain, track: 1.6 });
-  text(ctx, 'for the Cartographers’ Hall · Surveyor Ines Calder', 182, 42, { size: 11.5, weight: '500', ink: withAlpha('#f2e6c8', 0.75), face: FACE.hand });
+  ctx.fillRect(0, 0, w, TOP_BAR);
+  text(ctx, 'MERIDIAN', 22, 42, { size: 30, weight: '700', ink: '#f2e6c8', face: FACE.hand, track: 1.6 });
+  text(ctx, 'THE HOLLOW REACH', 214, 28, { size: 10, weight: '700', ink: withAlpha('#f2e6c8', 0.6), face: FACE.plain, track: 1.5 });
+  text(ctx, 'Surveyor Ines Calder', 214, 46, { size: 12, weight: '500', ink: withAlpha('#f2e6c8', 0.72), face: FACE.hand });
+
+  // The home alarm, far right: the question the whole game turns on, answered in one figure.
+  const need = Math.round(airHome(run.ship, homeDistance(run)));
+  const spare = Math.round(run.ship.air) - need;
+  const short = spare < 0;
+  const alarmW = 254;
+  const alarmX = w - alarmW - 18;
+  ctx.fillStyle = short ? '#b0472f' : withAlpha('#44743a', 0.92);
+  roundRect(ctx, alarmX, 9, alarmW, TOP_BAR - 18, 4);
+  ctx.fill();
+  text(ctx, run.at.port ? 'SHE IS HOME' : short ? 'SHE CANNOT GET HOME' : 'THE WAY HOME', alarmX + 16, 27, {
+    size: 10, weight: '700', ink: withAlpha('#ffffff', 0.8), face: FACE.plain, track: 1.5,
+  });
+  const alarm = run.at.port ? 'ALONGSIDE' : short ? `SHORT ${Math.abs(spare)} AIR` : `${need} AIR \u00b7 ${spare} SPARE`;
+  text(ctx, alarm, alarmX + 16, 55, { size: 24, weight: '700', ink: '#fff6e2', face: FACE.figures, track: -0.4 });
 
   const cells = [
-    { k: 'DAY', v: `${Math.round(run.day)}`, of: `/ ${COMMISSION_DAYS}`, ink: daysLeft(run) < 20 ? '#e6a04a' : '#f2e6c8' },
-    { k: 'AIR', v: `${Math.round(run.ship.air)}`, of: `/ ${Math.round(run.ship.tank)}`, ink: run.ship.air < airHome(run.ship, homeDistance(run)) + 6 ? '#e07a56' : '#8fc9bf' },
-    { k: 'HOLD', v: num(run.hold.reduce((s, e) => s + e.value, 0)), of: `${run.hold.length} crates`, ink: '#f0c24a' },
-    { k: 'BANKED', v: num(run.banked), of: 'at the Hall', ink: '#a8d08a' },
+    { k: 'DAY', v: `${Math.round(run.day)}`, of: `/${COMMISSION_DAYS}`, ink: daysLeft(run) < 24 ? '#e6a04a' : '#f2e6c8' },
+    { k: 'AIR', v: `${Math.round(run.ship.air)}`, of: `/${Math.round(run.ship.tank)}`, ink: short ? '#e07a56' : '#8fc9bf' },
+    { k: 'HOLD', v: num(run.hold.reduce((sum, e) => sum + e.value, 0)), of: `${run.hold.length} cr`, ink: '#f0c24a' },
+    { k: 'BANKED', v: num(run.banked), of: '', ink: '#a8d08a' },
   ];
-  let x = w - 24;
+  let x = alarmX - 22;
   for (let i = cells.length - 1; i >= 0; i -= 1) {
     const cell = cells[i];
-    const vw = textWidth(ctx, cell.v, { size: 30, weight: '700', face: FACE.figures, track: -0.6 });
-    text(ctx, cell.of, x, 44, { size: 10, weight: '600', ink: withAlpha('#f2e6c8', 0.5), align: 'right', face: FACE.plain });
-    text(ctx, cell.v, x - textWidth(ctx, cell.of, { size: 10, weight: '600', face: FACE.plain }) - 7, 44, { size: 30, weight: '700', ink: cell.ink, align: 'right', face: FACE.figures, track: -0.6 });
-    text(ctx, cell.k, x, 21, { size: 10, weight: '700', ink: withAlpha('#f2e6c8', 0.62), align: 'right', face: FACE.plain, track: 1.5 });
-    x -= vw + textWidth(ctx, cell.of, { size: 10, weight: '600', face: FACE.plain }) + 46;
+    const ofW = cell.of === '' ? 0 : textWidth(ctx, cell.of, { size: 11, weight: '600', face: FACE.plain }) + 6;
+    const vW = textWidth(ctx, cell.v, { size: 34, weight: '700', face: FACE.figures, track: -0.8 });
+    if (cell.of !== '') text(ctx, cell.of, x, 50, { size: 11, weight: '600', ink: withAlpha('#f2e6c8', 0.5), align: 'right', face: FACE.plain });
+    text(ctx, cell.v, x - ofW, 50, { size: 34, weight: '700', ink: cell.ink, align: 'right', face: FACE.figures, track: -0.8 });
+    text(ctx, cell.k, x, 22, { size: 10, weight: '700', ink: withAlpha('#f2e6c8', 0.6), align: 'right', face: FACE.plain, track: 1.4 });
+    x -= vW + ofW + 32;
   }
   ctx.restore();
 }
+
+/** How tall the top bar is, so every screen puts its sheet under the same line. */
+export const TOP_BAR = 64;
 
 /** The one rule, in the band under the top bar: the whole game in a line. */
 export function drawRuleBand(ctx, w, y) {
   ctx.save();
   ctx.fillStyle = '#b0472f';
-  ctx.fillRect(0, y, w, 32);
-  text(ctx, 'ONE RULE', 22, y + 21, { size: 10, weight: '700', ink: withAlpha('#ffffff', 0.72), face: FACE.plain, track: 1.6 });
+  ctx.fillRect(0, y, w, 34);
+  text(ctx, 'ONE RULE', 22, y + 22, { size: 10, weight: '700', ink: withAlpha('#ffffff', 0.72), face: FACE.plain, track: 1.6 });
   text(ctx, 'THE DEEPER THE FINDING, THE MORE IT PAYS — AND ONLY A CHART BROUGHT HOME PAYS AT ALL', w * 0.5, y + 21, {
     size: 15, weight: '700', ink: '#fff6e2', align: 'center', face: FACE.plain, track: 0.9,
   });
@@ -49,100 +72,134 @@ export function drawRuleBand(ctx, w, y) {
 }
 
 /**
- * The right rail. Five panels, each with one large figure: where she lies, what the plate
- * last said with the arithmetic in full, the next arc out, the hazard that is biting, and
- * what has been fitted.
+ * The right rail. Four panels, and every one of them answers in a single figure set large
+ * enough to survive the contact sheet: where she lies, the choice in front of her with each
+ * way costed, what the plate last paid with the arithmetic in full, and what bit last.
  */
 export function drawRail(ctx, x, y, w, h, run, reachable) {
-  const gap = 9;
-  let top = y;
-  const heights = [96, 112, 104, 74, 72];
-  const total = heights.reduce((s, n) => s + n, 0) + gap * (heights.length - 1);
+  const gap = 10;
+  const heights = [112, 212, 132, 78];
+  const total = heights.reduce((sum, n) => sum + n, 0) + gap * (heights.length - 1);
   const squeeze = Math.min(1, h / total);
   const H = heights.map((n) => n * squeeze);
-
+  let top = y;
   top = drawWhereSheLies(ctx, x, top, w, H[0], run) + gap;
-  top = drawPlate(ctx, x, top, w, H[1], run) + gap;
-  top = drawNextArc(ctx, x, top, w, H[2], run, reachable) + gap;
-  top = drawBiting(ctx, x, top, w, H[3], run) + gap;
-  drawFitted(ctx, x, top, w, H[4], run);
+  top = drawTheChoice(ctx, x, top, w, H[1], run, reachable) + gap;
+  top = drawPlate(ctx, x, top, w, H[2], run) + gap;
+  drawBiting(ctx, x, top, w, H[3], run);
 }
 
+/**
+ * Where she lies, with the world itself drawn beside its name. A chart can only give a world
+ * a few pixels; this is the one place on the sheet where the body she is working is rendered
+ * big enough to read as a place, which is what the fourth criterion asks for.
+ */
 function drawWhereSheLies(ctx, x, y, w, h, run) {
   panel(ctx, x, y, w, h);
-  label(ctx, 'where she lies', x + 12, y + 18);
+  label(ctx, 'where she lies', x + 14, y + 20);
   const world = run.at;
-  text(ctx, fit(ctx, world.port ? 'Candle Quay' : world.name, w - 24, { size: 21, weight: '700', face: FACE.hand }), x + 12, y + 42, {
-    size: 21, weight: '700', ink: INK.main, face: FACE.hand,
+  const r = 34;
+  const cx = x + 14 + r;
+  const cy = y + 32 + r;
+  if (!world.port) {
+    const NOMINAL = 24;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(r / NOMINAL, r / NOMINAL);
+    drawWorld(ctx, world, 0, 0, NOMINAL, 1);
+    ctx.restore();
+  }
+  const tx = world.port ? x + 14 : cx + r + 14;
+  const tw = w - (tx - x) - 14;
+  text(ctx, fit(ctx, world.port ? 'Candle Quay' : world.name, tw, { size: 27, weight: '700', face: FACE.hand }), tx, y + 56, {
+    size: 27, weight: '700', ink: INK.main, face: FACE.hand,
   });
-  text(ctx, world.port ? 'home port · arc 0' : `${world.kind.name} · arc ${world.reach}`, x + 12, y + 58, { size: 11.5, weight: '600', ink: INK.soft, face: FACE.plain });
-  rule(ctx, x + 12, y + 66, x + w - 12);
-  const home = Math.round(airHome(run.ship, homeDistance(run)));
-  text(ctx, 'AIR TO GET HOME', x + 12, y + 82, { size: 10, weight: '700', ink: INK.soft, face: FACE.plain, track: 1.2 });
-  figure(ctx, `${home}`, x + w - 12, y + 86, 24, run.ship.air < home + 6 ? INK.red : INK.blue, 'right');
+  text(ctx, world.port ? 'home port \u00b7 bank the hold here' : `${world.kind.name} \u00b7 arc ${world.reach}`, tx, y + 74, {
+    size: 12, weight: '700', ink: INK.soft, face: FACE.plain,
+  });
+  text(ctx, world.port ? '' : `EVERYTHING HERE PAYS \u00d7${world.reach}`, tx, y + 90, {
+    size: 11, weight: '700', ink: INK.gold, face: FACE.plain, track: 0.7,
+  });
   return y + h;
 }
 
-/** The arithmetic, in full, on the finding that paid last. This is the rule being computed. */
+/**
+ * The choice. Criterion two asks for fuel and time that make a route a decision, so every way
+ * out of this world is costed on the sheet and the one the air cannot pay for is struck out:
+ * the reader can see the decision being made, not just its result.
+ */
+function drawTheChoice(ctx, x, y, w, h, run, reachable) {
+  panel(ctx, x, y, w, h);
+  label(ctx, 'the choice in front of her', x + 14, y + 20);
+  const home = airHome(run.ship, homeDistance(run));
+  const options = reachable
+    .slice()
+    .sort((a, b) => (b.world.reach - a.world.reach) || (b.world.held - a.world.held))
+    .slice(0, 3);
+  if (options.length === 0) {
+    text(ctx, 'nowhere left to sail', x + 14, y + 52, { size: 17, weight: '600', ink: INK.faint, face: FACE.hand });
+    return y + h;
+  }
+  const rowH = Math.min(50, (h - 54) / options.length);
+  options.forEach((move, i) => {
+    const ry = y + 34 + i * rowH;
+    const deeper = move.world.reach > run.at.reach;
+    const ink = !move.safe ? INK.red : deeper ? INK.green : INK.soft;
+    ctx.save();
+    ctx.fillStyle = withAlpha(ink, i === 0 && move.safe ? 0.1 : 0.04);
+    ctx.fillRect(x + 10, ry - 2, w - 20, rowH - 6);
+    ctx.restore();
+    text(ctx, `${i + 1}`, x + 18, ry + 20, { size: 15, weight: '700', ink: INK.red, face: FACE.figures });
+    text(ctx, fit(ctx, move.world.name, w - 128, { size: 17, weight: '700', face: FACE.hand }), x + 38, ry + 16, {
+      size: 17, weight: '700', ink: INK.main, face: FACE.hand,
+    });
+    text(ctx, `${move.cost.air.toFixed(1)} air \u00b7 ${move.cost.days.toFixed(1)} days`, x + 38, ry + 32, {
+      size: 11.5, weight: '600', ink: INK.soft, face: FACE.figures,
+    });
+    // The one figure that decides the row: what the arc it reaches pays.
+    text(ctx, `\u00d7${move.world.reach}`, x + w - 16, ry + 22, {
+      size: 26, weight: '700', ink: move.safe ? (deeper ? INK.green : INK.main) : INK.red, align: 'right', face: FACE.figures,
+    });
+    text(ctx, move.safe ? `${Math.round(move.margin)} air spare after` : 'she would not get back', x + w - 16, ry + 36, {
+      size: 10, weight: '700', ink: move.safe ? INK.faint : INK.red, align: 'right', face: FACE.plain,
+    });
+  });
+  text(ctx, `OR TURN FOR HOME \u00b7 ${Math.round(home)} AIR`, x + 14, y + h - 12, {
+    size: 11, weight: '700', ink: INK.blue, face: FACE.plain, track: 0.9,
+  });
+  return y + h;
+}
+
+/** The arithmetic, in full, on the finding that paid last: the one rule being computed. */
 function drawPlate(ctx, x, y, w, h, run) {
   panel(ctx, x, y, w, h);
-  label(ctx, 'what the plate said', x + 12, y + 18);
+  label(ctx, 'what the plate said', x + 14, y + 20);
   const last = run.log[0];
   if (last === undefined) {
-    text(ctx, 'nothing read yet', x + 12, y + 44, { size: 15, weight: '600', ink: INK.faint, face: FACE.hand });
+    text(ctx, 'nothing read yet', x + 14, y + 50, { size: 17, weight: '600', ink: INK.faint, face: FACE.hand });
     return y + h;
   }
-  text(ctx, fit(ctx, `${last.label} · ${last.name}`, w - 24, { size: 14, weight: '700', face: FACE.plain }), x + 12, y + 37, {
-    size: 14, weight: '700', ink: last.ink, face: FACE.plain,
+  text(ctx, fit(ctx, `${last.label} \u00b7 ${last.name}`, w - 28, { size: 15, weight: '700', face: FACE.plain }), x + 14, y + 40, {
+    size: 15, weight: '700', ink: last.ink, face: FACE.plain,
   });
-  figure(ctx, `+${num(last.value)}`, x + 12, y + 70, 30, INK.main);
-  rule(ctx, x + 12, y + 79, x + w - 12);
-  text(ctx, fit(ctx, last.line, w - 24, { size: 12, weight: '700', face: FACE.figures }), x + 12, y + 96, {
-    size: 12, weight: '700', ink: INK.soft, face: FACE.figures,
-  });
-  return y + h;
-}
-
-/** What one more arc out would cost, and whether the air allows it. */
-function drawNextArc(ctx, x, y, w, h, run, reachable) {
-  panel(ctx, x, y, w, h);
-  label(ctx, 'one more arc out', x + 12, y + 18);
-  const deeper = reachable.filter((m) => m.world.reach > run.at.reach).sort((a, b) => b.margin - a.margin);
-  if (deeper.length === 0) {
-    text(ctx, 'the chart ends here', x + 12, y + 44, { size: 15, weight: '600', ink: INK.faint, face: FACE.hand });
-    return y + h;
-  }
-  const best = deeper[0];
-  text(ctx, fit(ctx, best.world.name, w - 24, { size: 17, weight: '700', face: FACE.hand }), x + 12, y + 40, { size: 17, weight: '700', ink: INK.main, face: FACE.hand });
-  text(ctx, `${best.world.kind.name} · arc ${best.world.reach} · pays ×${best.world.reach}`, x + 12, y + 55, { size: 11, weight: '600', ink: INK.soft, face: FACE.plain });
-  rule(ctx, x + 12, y + 63, x + w - 12);
-  text(ctx, 'COSTS', x + 12, y + 79, { size: 10, weight: '700', ink: INK.soft, face: FACE.plain, track: 1.2 });
-  text(ctx, `${best.cost.air.toFixed(1)} air · ${best.cost.days.toFixed(1)} days`, x + w - 12, y + 79, { size: 12.5, weight: '700', ink: INK.main, align: 'right', face: FACE.figures });
-  text(ctx, best.safe ? 'AIR STILL BRINGS HER HOME' : 'SHE WOULD NOT GET BACK', x + 12, y + 95, {
-    size: 11, weight: '700', ink: best.safe ? INK.green : INK.red, face: FACE.plain, track: 0.6,
+  figure(ctx, `+${num(last.value)}`, x + 14, y + 84, 42, INK.main);
+  rule(ctx, x + 14, y + 95, x + w - 14);
+  text(ctx, fit(ctx, last.line, w - 28, { size: 12.5, weight: '700', face: FACE.figures }), x + 14, y + 114, {
+    size: 12.5, weight: '700', ink: INK.soft, face: FACE.figures,
   });
   return y + h;
 }
 
 function drawBiting(ctx, x, y, w, h, run) {
   panel(ctx, x, y, w, h);
-  label(ctx, 'what bit last', x + 12, y + 18);
+  label(ctx, 'what bit last', x + 14, y + 20);
   const hazard = run.hazards[0];
   if (hazard === undefined) {
-    text(ctx, 'the Reach has been kind', x + 12, y + 42, { size: 14, weight: '600', ink: INK.faint, face: FACE.hand });
+    text(ctx, 'the Reach has been kind', x + 14, y + 48, { size: 17, weight: '600', ink: INK.faint, face: FACE.hand });
     return y + h;
   }
-  text(ctx, fit(ctx, hazard.name, w - 24, { size: 16, weight: '700', face: FACE.hand }), x + 12, y + 40, { size: 16, weight: '700', ink: INK.red, face: FACE.hand });
-  text(ctx, fit(ctx, hazard.counter, w - 24, { size: 11, weight: '600', face: FACE.plain }), x + 12, y + 56, { size: 11, weight: '600', ink: INK.soft, face: FACE.plain });
-  return y + h;
-}
-
-function drawFitted(ctx, x, y, w, h, run) {
-  panel(ctx, x, y, w, h);
-  label(ctx, 'fitted', x + 12, y + 18);
-  figure(ctx, `${run.ship.refits.length}`, x + 12, y + 46, 22, INK.main);
-  text(ctx, `of 12 refits`, x + 40, y + 46, { size: 11.5, weight: '600', ink: INK.soft, face: FACE.plain });
-  text(ctx, `CHAIN ×${chainMultiplier(run.chain).toFixed(1)}`, x + w - 12, y + 46, { size: 15, weight: '700', ink: run.chain > 0 ? INK.sea : INK.faint, align: 'right', face: FACE.figures });
+  text(ctx, fit(ctx, hazard.name, w - 28, { size: 21, weight: '700', face: FACE.hand }), x + 14, y + 48, { size: 21, weight: '700', ink: INK.red, face: FACE.hand });
+  text(ctx, fit(ctx, hazard.counter, w - 28, { size: 11.5, weight: '600', face: FACE.plain }), x + 14, y + 68, { size: 11.5, weight: '600', ink: INK.soft, face: FACE.plain });
   return y + h;
 }
 

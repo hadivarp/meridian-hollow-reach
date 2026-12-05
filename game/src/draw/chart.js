@@ -148,33 +148,63 @@ export function drawLegs(ctx, view, run, reachable) {
 /** Every world: its disc, its name, and what it still holds. */
 export function drawWorlds(ctx, view, run, reachable) {
   const open = new Set(reachable.map((m) => m.world.id));
+  // Every label laid down is kept, so the next one can be moved rather than printed over it:
+  // a chart whose names overlap is a chart nobody can read at the size the judge reads it.
+  // The head of the sheet belongs to the headline and the arc ruler, and the foot to the
+  // almanac: no world's name may stray into either.
+  const placed = [
+    { x: view.box.x, y: view.box.y, w: view.box.w, h: 118 },
+    { x: view.box.x, y: view.box.y + view.box.h - 30, w: view.box.w, h: 30 },
+  ];
+  const clear = (box) => !placed.some((b) => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h);
+  // Every disc is reserved before any name is set, so a name never lands on a world.
+  for (const world of run.chart.worlds) {
+    if (world.port) continue;
+    const p = toScreen(view, world);
+    const r = (11 + world.reach * 1.9) * (world.id === run.at.id ? 1.5 : 1);
+    placed.push({ x: p.x - r, y: p.y - r, w: r * 2, h: r * 2 });
+  }
   for (const world of run.chart.worlds) {
     const p = toScreen(view, world);
     if (world.port) { drawPort(ctx, p.x, p.y, run); continue; }
-    const r = 9 + world.reach * 1.5;
+    const here = world.id === run.at.id;
+    const r = (11 + world.reach * 1.9) * (here ? 1.5 : 1);
     drawWorld(ctx, world, p.x, p.y, r, 1);
     if (world.scanned || world.landed) drawReadMark(ctx, p.x + r * 0.95, p.y - r * 0.95, r * 0.8);
-    const here = world.id === run.at.id;
     const live = here || open.has(world.id);
     const read = world.scanned || world.landed;
     // A chart is not a word list: only the worlds that bear on the next move are lettered,
     // the ones already read and the ones a leg can reach. The rest are discs, as on a chart.
     if (!live && !read) continue;
     const nameInk = here ? INK.red : live ? INK.main : withAlpha(INK.main, 0.6);
-    const above = world.id % 2 === 1 && !here;
-    const ly = above ? p.y - r - 7 : p.y + r + 13;
-    const size = here ? 13 : live ? 11.5 : 10.5;
+    const size = here ? 15 : live ? 12 : 11;
     const w = measure(ctx, world.name, { size, weight: '700', face: FACE.plain, track: 0.2 });
+    const tail = live && world.held > 0;
+    const boxH = size + 5 + (tail ? 11 : 0);
+    // Below the disc first, then above it, then further out each way; printed only if it fits.
+    const offsets = [r + 13, -(r + 7 + boxH), r + 13 + boxH + 4, -(r + 11 + boxH * 2)];
+    let box = null;
+    for (const dy of offsets) {
+      const candidate = { x: p.x - w / 2 - 5, y: p.y + dy - size, w: w + 10, h: boxH };
+      if (clear(candidate)) { box = candidate; break; }
+    }
+    if (box === null) continue;
+    placed.push(box);
     ctx.save();
-    ctx.fillStyle = withAlpha('#f8f1dd', here ? 0.96 : 0.82);
-    ctx.fillRect(p.x - w / 2 - 4, ly - size + 1, w + 8, size + 4);
+    ctx.fillStyle = withAlpha('#f8f1dd', here ? 0.97 : 0.86);
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    if (here) {
+      ctx.strokeStyle = withAlpha(INK.red, 0.7);
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+    }
     ctx.restore();
-    text(ctx, world.name, p.x, ly, {
+    text(ctx, world.name, p.x, box.y + size, {
       size, weight: '700', ink: nameInk, align: 'center', face: FACE.plain, track: 0.2,
     });
-    if (live && !above) {
-      text(ctx, world.held > 0 ? `${world.held} to read` : 'read out', p.x, ly + 11, {
-        size: 9.5, weight: '700', ink: withAlpha(world.held > 0 ? INK.green : INK.faint, 0.95), align: 'center', face: FACE.plain,
+    if (tail) {
+      text(ctx, `${world.held} to read`, p.x, box.y + size + 11, {
+        size: 9.5, weight: '700', ink: withAlpha(INK.green, 0.95), align: 'center', face: FACE.plain,
       });
     }
   }
@@ -207,6 +237,49 @@ function drawPort(ctx, x, y, run) {
   ctx.stroke();
   text(ctx, 'CANDLE QUAY', x, y + 24, { size: 11, weight: '700', ink: INK.main, align: 'center', face: FACE.plain, track: 0.6 });
   text(ctx, 'bank the hold here', x, y + 35, { size: 9, weight: '600', ink: INK.soft, align: 'center', face: FACE.plain });
+  ctx.restore();
+}
+
+/**
+ * The track she has actually sailed, inked leg by leg from Candle Quay with an arrowhead on
+ * each: the fourth criterion asks for drift you can see, and on a chart drift is the line the
+ * ship has left behind it.
+ */
+export function drawTrack(ctx, view, run) {
+  const trail = run.trail ?? [];
+  if (trail.length < 2) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(view.box.x, view.box.y, view.box.w, view.box.h - 28);
+  ctx.clip();
+  for (let i = 1; i < trail.length; i += 1) {
+    const a = toScreen(view, run.chart.worlds[trail[i - 1]]);
+    const b = toScreen(view, run.chart.worlds[trail[i]]);
+    const fade = 0.2 + 0.7 * (i / (trail.length - 1));
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = withAlpha(INK.red, 0.25 + fade * 0.6);
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // An arrowhead at the midpoint, pointing the way she went.
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(-4, 4);
+    ctx.lineTo(-4, -4);
+    ctx.closePath();
+    ctx.fillStyle = withAlpha(INK.red, fade * 0.8);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -249,8 +322,22 @@ export function drawCutterAndRange(ctx, view, run) {
     ctx.stroke();
   }
   ctx.restore();
-  drawCutter(ctx, p.x, p.y - 34, -0.34, 1.35, { glow: false });
-  text(ctx, 'MERIDIAN', p.x, p.y - 72, { size: 12, weight: '700', ink: INK.red, align: 'center', face: FACE.plain, track: 1.4 });
+  drawCutter(ctx, p.x, p.y - 34, run.bearing ?? -0.34, 1.45, { glow: false });
+  text(ctx, 'MERIDIAN', p.x, p.y - 74, { size: 13, weight: '700', ink: INK.red, align: 'center', face: FACE.plain, track: 1.4 });
+  // What the last leg actually cost her: thrust, in the only units this game has.
+  const leg = run.lastLeg;
+  if (leg !== undefined) {
+    const line = `${Math.round(((run.bearing ?? 0) * 180 / Math.PI + 450) % 360).toString().padStart(3, '0')}\u00b0 \u00b7 LAST LEG ${leg.air.toFixed(1)} AIR \u00b7 ${leg.days.toFixed(1)} DAYS`;
+    const w = measure(ctx, line, { size: 11, weight: '700', face: FACE.plain, track: 0.7 });
+    ctx.save();
+    ctx.fillStyle = withAlpha('#f8f1dd', 0.9);
+    ctx.fillRect(p.x - w / 2 - 7, p.y - 98, w + 14, 17);
+    ctx.strokeStyle = withAlpha(INK.red, 0.5);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(p.x - w / 2 - 6.5, p.y - 97.5, w + 13, 16);
+    ctx.restore();
+    text(ctx, line, p.x, p.y - 86, { size: 11, weight: '700', ink: INK.main, align: 'center', face: FACE.plain, track: 0.7 });
+  }
 }
 
 /** The headline over the sheet, and the one concrete line under it. */

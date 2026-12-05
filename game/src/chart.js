@@ -38,9 +38,12 @@ function worldName(random, taken) {
   return fallback;
 }
 
-/** How many worlds sit on the arc at this depth. */
+/**
+ * How many worlds sit on the arc at this depth. An outer arc is far longer than an inner one,
+ * so it carries more of them and the chart stays evenly spread instead of bunching at the quay.
+ */
 function worldsInReach(depth) {
-  return depth <= 2 ? 7 : depth === 3 ? 8 : depth === 6 ? 6 : 9;
+  return [0, 5, 7, 9, 11, 12, 13][depth] ?? 8;
 }
 
 /**

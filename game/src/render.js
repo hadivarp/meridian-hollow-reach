@@ -4,8 +4,8 @@
 
 import { almanac, daysLeft, moves, PHASE_CHART, PHASE_OVER, PHASE_PORT, PHASE_SURFACE } from './state.js';
 import { COMMISSION_DAYS } from './voyage.js';
-import { drawAlmanac, drawCallouts, drawCutterAndRange, drawHeadline, drawLegs, drawReachLabels, drawReaches, drawSheet, drawWorlds, chartView } from './draw/chart.js';
-import { drawArcProgress, drawClassLedger, drawLog, drawRail, drawRuleBand, drawTally, drawTopBar } from './draw/panels.js';
+import { drawAlmanac, drawCallouts, drawCutterAndRange, drawHeadline, drawLegs, drawReachLabels, drawReaches, drawSheet, drawTrack, drawWorlds, chartView } from './draw/chart.js';
+import { TOP_BAR, drawArcProgress, drawClassLedger, drawLog, drawRail, drawRuleBand, drawTally, drawTopBar } from './draw/panels.js';
 import { FACE, INK, PAPER, figure, label, num, panel, rule, text } from './draw/ink.js';
 import { drawSurveyor } from './draw/ship.js';
 import { drawSurface, drawSurfacePanels } from './draw/surface.js';
@@ -13,6 +13,8 @@ import { withAlpha } from './draw/worlds.js';
 
 export const WIDTH = 1280;
 export const HEIGHT = 800;
+/** Where the sheet starts: under the top bar and the one-rule band. */
+const SHEET_TOP = TOP_BAR + 34;
 
 /** Draw the whole frame for `run` onto a 1280x800 context. */
 export function drawFrame(ctx, run) {
@@ -28,11 +30,11 @@ export function drawFrame(ctx, run) {
 
 /** The rover's view: the one screen that is not the chart. */
 function drawSurfaceScreen(ctx, run) {
-  const scene = { x: 0, y: 90, w: WIDTH, h: HEIGHT - 90 - 28 };
+  const scene = { x: 0, y: SHEET_TOP, w: WIDTH, h: HEIGHT - SHEET_TOP - 28 };
   drawSurface(ctx, scene, run);
   drawSurfacePanels(ctx, scene, run);
   drawTopBar(ctx, WIDTH, run);
-  drawRuleBand(ctx, WIDTH, 58);
+  drawRuleBand(ctx, WIDTH, TOP_BAR);
   ctx.save();
   ctx.fillStyle = PAPER.vellumEdge;
   ctx.fillRect(0, HEIGHT - 28, WIDTH, 28);
@@ -44,11 +46,12 @@ function drawSurfaceScreen(ctx, run) {
 function drawChartScreen(ctx, run) {
   const reachable = moves(run);
   const railW = 288;
-  const sheet = { x: 0, y: 90, w: WIDTH - railW - 18, h: 560 };
+  const sheet = { x: 0, y: SHEET_TOP, w: WIDTH - railW - 18, h: 560 };
   drawSheet(ctx, sheet);
   const view = chartView(sheet, run.chart);
   drawReaches(ctx, view, run);
   drawLegs(ctx, view, run, reachable);
+  drawTrack(ctx, view, run);
   drawWorlds(ctx, view, run, reachable);
   drawReachLabels(ctx, view, run);
   drawCutterAndRange(ctx, view, run);
@@ -57,8 +60,8 @@ function drawChartScreen(ctx, run) {
   drawAlmanac(ctx, sheet, almanac(run));
 
   drawTopBar(ctx, WIDTH, run);
-  drawRuleBand(ctx, WIDTH, 58);
-  drawRail(ctx, WIDTH - railW - 6, 100, railW, 540, run, reachable);
+  drawRuleBand(ctx, WIDTH, TOP_BAR);
+  drawRail(ctx, WIDTH - railW - 6, SHEET_TOP + 10, railW, 540, run, reachable);
   drawLog(ctx, 18, 662, 700, 122, run);
   drawTally(ctx, 732, 662, 248, 122, run);
   drawKeys(ctx, 994, 662, WIDTH - 994 - 18, 122, run);
@@ -86,8 +89,8 @@ function drawKeys(ctx, x, y, w, h, run) {
 /** Candle Quay: what came home, and what the Hall will sell. */
 function drawPortScreen(ctx, run) {
   drawTopBar(ctx, WIDTH, run);
-  drawRuleBand(ctx, WIDTH, 58);
-  const sheet = { x: 0, y: 90, w: WIDTH, h: HEIGHT - 90 };
+  drawRuleBand(ctx, WIDTH, TOP_BAR);
+  const sheet = { x: 0, y: SHEET_TOP, w: WIDTH, h: HEIGHT - SHEET_TOP };
   drawSheet(ctx, sheet);
 
   const bank = run.lastBank ?? { value: 0, crates: 0, day: 0 };
@@ -136,57 +139,79 @@ function drawPortScreen(ctx, run) {
   drawAlmanac(ctx, sheet, almanac(run));
 }
 
-/** The end of the commission: what was charted, and what it was worth. */
+/**
+ * The end of the commission: the plate finished, under the lamp, at the Hall. It is set dark
+ * on purpose — on the contact sheet it sits beside the quay, and two pale screens in a row
+ * read as one screen twice.
+ */
 function drawOverScreen(ctx, run) {
+  const sheet = { x: 0, y: SHEET_TOP, w: WIDTH, h: HEIGHT - SHEET_TOP };
+  ctx.save();
+  const desk = ctx.createLinearGradient(0, sheet.y, 0, HEIGHT);
+  desk.addColorStop(0, '#2e2519');
+  desk.addColorStop(1, '#1d1710');
+  ctx.fillStyle = desk;
+  ctx.fillRect(sheet.x, sheet.y, sheet.w, sheet.h);
+  // The lamp over the desk.
+  const lamp = ctx.createRadialGradient(WIDTH * 0.5, sheet.y + 90, 20, WIDTH * 0.5, sheet.y + 90, 620);
+  lamp.addColorStop(0, 'rgba(240, 194, 74, 0.20)');
+  lamp.addColorStop(1, 'rgba(240, 194, 74, 0)');
+  ctx.fillStyle = lamp;
+  ctx.fillRect(sheet.x, sheet.y, sheet.w, sheet.h);
+  ctx.restore();
+
   drawTopBar(ctx, WIDTH, run);
-  drawRuleBand(ctx, WIDTH, 58);
-  const sheet = { x: 0, y: 90, w: WIDTH, h: HEIGHT - 90 };
-  drawSheet(ctx, sheet);
+  drawRuleBand(ctx, WIDTH, TOP_BAR);
+
   const read = run.chart.worlds.filter((w) => w.scanned || w.landed).length - 1;
   const total = run.chart.worlds.length - 1;
+  const cream = '#f2e6c8';
 
-  text(ctx, 'THE COMMISSION IS OVER', WIDTH * 0.5, 158, { size: 46, weight: '700', ink: INK.main, align: 'center', face: FACE.hand, track: 1 });
-  text(ctx, run.ended ?? 'the chart is handed in', WIDTH * 0.5, 186, { size: 17, weight: '500', ink: INK.red, align: 'center', face: FACE.hand });
+  text(ctx, 'THE COMMISSION IS OVER', WIDTH * 0.5, 176, { size: 50, weight: '700', ink: cream, align: 'center', face: FACE.hand, track: 1 });
+  text(ctx, run.ended ?? 'the chart is handed in', WIDTH * 0.5, 204, { size: 18, weight: '500', ink: '#e6a04a', align: 'center', face: FACE.hand });
 
   const cells = [
-    { k: 'BANKED WITH THE HALL', v: num(run.banked), ink: INK.green, big: true },
-    { k: 'WORLDS READ', v: `${read} / ${total}`, ink: INK.main },
-    { k: 'DEEPEST ARC', v: `${run.deepest} of 6`, ink: INK.blue },
-    { k: 'VOYAGES', v: `${run.voyage - 1}`, ink: INK.main },
+    { k: 'BANKED WITH THE HALL', v: num(run.banked), ink: '#a8d08a', w: 452 },
+    { k: 'WORLDS READ', v: `${read} / ${total}`, ink: cream, w: 236 },
+    { k: 'DEEPEST ARC', v: `${run.deepest} of 6`, ink: '#8fc9bf', w: 236 },
+    { k: 'VOYAGES HOME', v: `${run.voyage - 1}`, ink: cream, w: 192 },
   ];
   let x = 72;
-  cells.forEach((cell) => {
-    const w = cell.big ? 440 : 230;
-    panel(ctx, x, 218, w, 128);
-    label(ctx, cell.k, x + 16, 242);
-    figure(ctx, cell.v, x + 16, cell.big ? 312 : 304, cell.big ? 64 : 42, cell.ink);
-    x += w + 16;
-  });
+  for (const cell of cells) {
+    panel(ctx, x, 236, cell.w, 132, { fill: withAlpha('#f2e6c8', 0.07), edge: withAlpha('#f2e6c8', 0.22) });
+    text(ctx, cell.k, x + 18, 262, { size: 10.5, weight: '700', ink: withAlpha(cream, 0.6), face: FACE.plain, track: 1.4 });
+    figure(ctx, cell.v, x + 18, cell.w > 400 ? 332 : 324, cell.w > 400 ? 66 : 44, cell.ink);
+    x += cell.w + 16;
+  }
 
-  panel(ctx, 72, 362, WIDTH - 144, 240);
-  label(ctx, 'the best of what came home', 88, 386);
-  rule(ctx, 88, 393, WIDTH - 88);
+  panel(ctx, 72, 384, WIDTH - 144, 240, { fill: withAlpha('#f2e6c8', 0.05), edge: withAlpha('#f2e6c8', 0.2) });
+  text(ctx, 'THE BEST OF WHAT CAME HOME', 88, 410, { size: 10.5, weight: '700', ink: withAlpha(cream, 0.6), face: FACE.plain, track: 1.4 });
+  rule(ctx, 88, 418, WIDTH - 88, withAlpha(cream, 0.2));
   const best = run.log.slice().sort((a, b) => b.value - a.value).slice(0, 6);
   if (best.length === 0) {
-    text(ctx, 'nothing was ever read off the plate', 88, 430, { size: 18, weight: '600', ink: INK.faint, face: FACE.hand });
+    text(ctx, 'nothing was ever read off the plate', 88, 454, { size: 19, weight: '600', ink: withAlpha(cream, 0.45), face: FACE.hand });
   }
   best.forEach((entry, i) => {
-    const y = 420 + i * 30;
+    const y = 446 + i * 30;
     ctx.save();
     ctx.fillStyle = entry.ink;
     ctx.beginPath();
-    ctx.arc(96, y - 5, 5, 0, Math.PI * 2);
+    ctx.arc(96, y - 5, 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    text(ctx, `DAY ${entry.day}`, 112, y, { size: 12, weight: '700', ink: INK.faint, face: FACE.figures });
-    text(ctx, `${entry.label} · ${entry.name}`, 182, y, { size: 17, weight: '600', ink: INK.main, face: FACE.hand });
-    text(ctx, entry.world, 560, y, { size: 13, weight: '600', ink: INK.soft, face: FACE.plain });
-    text(ctx, `arc ${entry.depth}`, 760, y, { size: 13, weight: '600', ink: INK.soft, face: FACE.plain });
-    text(ctx, entry.line, 840, y, { size: 13, weight: '700', ink: INK.soft, face: FACE.figures });
-    text(ctx, `+${num(entry.value)}`, WIDTH - 104, y, { size: 18, weight: '700', ink: INK.main, align: 'right', face: FACE.figures });
+    text(ctx, `DAY ${entry.day}`, 112, y, { size: 12, weight: '700', ink: withAlpha(cream, 0.5), face: FACE.figures });
+    text(ctx, `${entry.label} \u00b7 ${entry.name}`, 184, y, { size: 18, weight: '600', ink: cream, face: FACE.hand });
+    text(ctx, entry.world, 556, y, { size: 13, weight: '600', ink: withAlpha(cream, 0.62), face: FACE.plain });
+    text(ctx, `arc ${entry.depth}`, 752, y, { size: 13, weight: '700', ink: '#e6a04a', face: FACE.plain });
+    text(ctx, entry.line, 832, y, { size: 13, weight: '700', ink: withAlpha(cream, 0.62), face: FACE.figures });
+    text(ctx, `+${num(entry.value)}`, WIDTH - 104, y, { size: 19, weight: '700', ink: cream, align: 'right', face: FACE.figures });
   });
 
-  text(ctx, 'R — A NEW COMMISSION', WIDTH * 0.5, HEIGHT - 48, { size: 17, weight: '700', ink: INK.red, align: 'center', face: FACE.plain, track: 1.4 });
-  drawAlmanac(ctx, sheet, almanac(run));
-  void COMMISSION_DAYS;
+  text(ctx, 'R \u2014 A NEW COMMISSION', WIDTH * 0.5, HEIGHT - 50, { size: 18, weight: '700', ink: '#e6a04a', align: 'center', face: FACE.plain, track: 1.4 });
+  ctx.save();
+  ctx.fillStyle = withAlpha('#f2e6c8', 0.07);
+  ctx.fillRect(0, HEIGHT - 28, WIDTH, 28);
+  ctx.restore();
+  text(ctx, almanac(run).toUpperCase(), WIDTH * 0.5, HEIGHT - 10, { size: 12.5, weight: '700', ink: withAlpha(cream, 0.6), align: 'center', face: FACE.plain, track: 1.1 });
+  void COMMISSION_DAYS; void PAPER; void drawSurveyor; void daysLeft;
 }

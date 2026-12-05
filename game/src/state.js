@@ -23,6 +23,7 @@ export function newRun(seed) {
     random: makeRandom(seed * 48271 + 7),
     ship: newShip(),
     at: chart.port,
+    trail: [chart.port.id],
     day: 0,
     banked: 0,
     hold: [],
@@ -76,7 +77,13 @@ export function sailTo(run, world) {
   const cost = legCost(run.ship, step.length);
   run.ship.air = Math.max(0, run.ship.air - cost.air);
   run.day += cost.days;
+  const from = run.at;
   run.at = world;
+  run.trail.push(world.id);
+  if (run.trail.length > 26) run.trail.shift();
+  // The heading she came in on, so the chart can show which way she is running.
+  run.bearing = Math.atan2(world.y - from.y, world.x - from.x);
+  run.lastLeg = { air: cost.air, days: cost.days, length: step.length, from: from.name };
   run.deepest = Math.max(run.deepest, world.reach);
   run.callouts = [];
   if (world.port) return bankAtPort(run);
