@@ -47,12 +47,10 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 const tmp = join(here, 'captures', '_sheet.html');
 writeFileSync(tmp, html);
 
-const BROWSERS = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
-];
-const browser = BROWSERS.find((p) => { try { statSync(p); return true; } catch { return false; } });
+const browser = ['Google Chrome.app/Contents/MacOS/Google Chrome', 'Chromium.app/Contents/MacOS/Chromium', 'Brave Browser.app/Contents/MacOS/Brave Browser']
+  .map((rest) => join('/Applications', rest))
+  .find((path) => { try { return statSync(path).isFile(); } catch { return false; } });
+if (browser === undefined) throw new Error('no headless Chrome on this machine');
 const out = join(here, 'captures', 'contact-sheet.png');
 await new Promise((done, fail) => {
   const child = spawn(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',

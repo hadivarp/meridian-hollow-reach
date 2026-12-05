@@ -18,29 +18,39 @@ const outDir = resolve(here, 'captures');
 const SEED = Number(process.env.SEED ?? 6);
 const scenes = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ['cover', 'surface', 'quay', 'over'];
 
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-};
+/** Content types, keyed by extension without its dot: enough for a game of static files. */
+const TYPES = new Map(Object.entries({
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+}));
 
-const BROWSERS = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-];
+/** The type for a path, or a byte stream when the extension is not one we serve. */
+function typeFor(path) {
+  return TYPES.get(extname(path).slice(1).toLowerCase()) ?? 'application/octet-stream';
+}
+
+/** Where a headless Chrome lives, in the order this looks for one. */
+const BROWSER_PATHS = [
+  ['/Applications', 'Google Chrome.app/Contents/MacOS/Google Chrome'],
+  ['/Applications', 'Chromium.app/Contents/MacOS/Chromium'],
+  ['/Applications', 'Brave Browser.app/Contents/MacOS/Brave Browser'],
+  ['/usr/bin', 'google-chrome'],
+  ['/usr/bin', 'chromium'],
+].map(([dir, rest]) => join(dir, rest));
 
 /** The first browser on this machine that exists. */
 function findBrowser() {
-  for (const path of BROWSERS) {
-    try { statSync(path); return path; } catch { /* next */ }
-  }
-  throw new Error('no Chrome or Chromium found');
+  const found = BROWSER_PATHS.find((path) => {
+    try { return statSync(path).isFile(); } catch { return false; }
+  });
+  if (found === undefined) throw new Error('no headless Chrome on this machine');
+  return found;
 }
 
 /** Serve game/ on `port`, refusing anything outside it. */
@@ -53,7 +63,7 @@ function serve(port) {
       if (file !== root && !file.startsWith(root + sep)) { response.writeHead(403).end(); return; }
       try {
         const size = statSync(file).size;
-        response.writeHead(200, { 'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'content-length': size, 'cache-control': 'no-store' });
+        response.writeHead(200, { 'content-type': typeFor(file), 'content-length': size, 'cache-control': 'no-store' });
         createReadStream(file).pipe(response);
       } catch { response.writeHead(404).end(); }
     });
