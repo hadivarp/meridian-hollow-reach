@@ -4,7 +4,7 @@
 
 import { FAN_FLAT, FAN_WIDE, REACH_NAMES, REACH_RADIUS, fanSpread } from '../chart.js';
 import { airHome } from '../voyage.js';
-import { FACE, INK, PAPER, fit, figure, label, num, panel, text } from './ink.js';
+import { FACE, INK, PAPER, fit, figure, label, num, panel, roundRect, text } from './ink.js';
 import { drawCutter } from './ship.js';
 import { drawReadMark, drawWorld, withAlpha } from './worlds.js';
 
@@ -447,10 +447,42 @@ export function drawBodyPlates(ctx, view, run, reachable) {
   ctx.restore();
   plate(ctx, cx, box.y + 164, 66, run.at.port ? null : run.at, 'THE WORLD UNDER HER',
     run.at.port ? 'alongside at Candle Quay' : `${run.at.held} still to read \u00b7 pays \u00d7${run.at.reach}`, INK.red);
+  if (!run.at.port) {
+    drawActions(ctx, cx, box.y + 295, [
+      ['S', 'SCAN', run.at.held > 0],
+      ['L', 'LAND', true],
+    ]);
+  }
   if (deeper !== undefined) {
-    plate(ctx, cx, box.y + 404, 54, deeper.world, 'HER NEXT LANDFALL',
+    plate(ctx, cx, box.y + 410, 50, deeper.world, 'HER NEXT LANDFALL',
       `${deeper.cost.air.toFixed(1)} air \u00b7 ${deeper.cost.days.toFixed(1)} days \u00b7 pays \u00d7${deeper.world.reach}`, INK.green);
   }
+}
+
+/**
+ * The two things she can do where she lies, each drawn as the key that does it. The plate
+ * said what the body was worth but never that anything could be done to it, and a cover that
+ * shows no verb reads as a document. A greyed row is an action the world no longer offers.
+ */
+function drawActions(ctx, cx, top, cells) {
+  const full = PLATE_COLUMN - 56;
+  const w = (full - 8) / cells.length;
+  cells.forEach(([key, what, on], i) => {
+    const x = cx - full / 2 + i * (w + 8);
+    panel(ctx, x, top, w, 20, {
+      fill: on ? PAPER.panel : withAlpha('#d8c9a4', 0.45),
+      edge: on ? PAPER.panelEdge : withAlpha(INK.faint, 0.5),
+      shadow: on,
+      radius: 10,
+    });
+    ctx.save();
+    ctx.fillStyle = on ? INK.red : withAlpha(INK.faint, 0.8);
+    roundRect(ctx, x + 5, top + 3.5, 16, 13, 2);
+    ctx.fill();
+    ctx.restore();
+    text(ctx, key, x + 13, top + 13.5, { size: 10, weight: '700', ink: '#fff6e2', align: 'center', face: FACE.figures });
+    text(ctx, what, x + 28, top + 13.5, { size: 10.5, weight: '700', ink: on ? INK.main : INK.faint, face: FACE.plain, track: 0.8 });
+  });
 }
 
 /** One plate: the body, its cast shadow, its name and the one line that matters about it. */
